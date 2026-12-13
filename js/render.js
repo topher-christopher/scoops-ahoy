@@ -115,7 +115,7 @@
       items.push({ y: p.y, f: () => drawGroup(ctx, p, p.x, p.y, t, p.walking ? 'walk' : 'stand', sh.selected === p) });
     }
     const sv = sh.server;
-    items.push({ y: sv.y + 0.5, f: () => Ar.drawServer(ctx, sv.x, sv.y, t, sv.walking, sv.hands, SA.Career.s.rank >= 7) });
+    items.push({ y: sv.y + 0.5, f: () => Ar.drawServer(ctx, sv.x, sv.y, t, sv.walking, sv.hands, SA.Career.s.uniform) });
     items.push({ y: L.pass.y + 1, f: () => drawPass(ctx, sh) });
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.f();
@@ -126,6 +126,7 @@
       Ar.drawHearts(ctx, p.x - 16, p.y - 60, p.hearts, p.max, p.hearts < 1.5 && Math.floor(t * 6) % 2, true);
       if (p.size > 1) pill(ctx, p.x + 15, p.y - 36, String(p.size), '#fff', P.navy, 8);
       if (p.T.critic) pill(ctx, p.x + 2, p.y - 18, 'CRITIC', P.ink, P.gold, 6.5);
+      if (p.regular) pill(ctx, p.x + 15, p.y - 36, '★', P.ink, P.gold, 8); // the name shows once seated
     });
     drawTaskMarkers(ctx, sh);
     if (sh.lastCall) drawGate(ctx, sh);
@@ -282,6 +283,7 @@
       else if (p.state === 'ready') Ar.drawBubble(ctx, bx, by, p.T.secret ? 'secret' : 'hand', t);
       else if (p.state === 'waitFood') Ar.drawBubble(ctx, bx, by, 'ticket', t, p.ticket ? p.ticket.color : P.red);
       if (p.T.critic) pill(ctx, b.x + b.w / 2, b.y - 2, 'FOOD CRITIC', P.ink, P.gold, 7);
+      else if (p.regular) pill(ctx, b.x + b.w / 2, b.y - 2, '★ REGULAR: ' + p.regular.name.toUpperCase(), P.ink, P.gold, 7);
       else if (p.T.secret && p.state !== 'eat') pill(ctx, b.x + b.w / 2, b.y - 2, 'INSIDER', '#fff', P.pink, 7);
     } else if (b.dirty && Math.floor(t * 2.5) % 2) {
       pill(ctx, b.x + b.w / 2, stool ? b.y + 4 : b.y + 22, 'TAP TO BUS', '#fff', P.ink, 8);
@@ -386,7 +388,8 @@
     ctx.fillStyle = tk.color; ctx.fillRect(x, y, w, HEAD);
     ctx.restore();
     const headCol = tk.catering ? P.ink : '#fff';
-    Ar.text(ctx, tk.catering ? (w >= 100 ? '★ VIP CATERING' : '★ VIP') : 'BOOTH ' + tk.label, x + 5, y + 7, { size: 7.5, col: headCol, align: 'left' });
+    const head = tk.catering ? (w >= 100 ? '★ VIP CATERING' : '★ VIP') : tk.regular ? tk.label + ' ★ ' + tk.regular.toUpperCase() : 'BOOTH ' + tk.label;
+    Ar.text(ctx, head, x + 5, y + 7, { size: 7.5, col: headCol, align: 'left' });
 
     // the ticket shows its next unfinished dessert; "2/3" in the header counts through the order
     const n = tk.items.length;
@@ -442,6 +445,7 @@
         px += is;
         Ar.text(ctx, labels[k], px, cy + 0.5, { size: fs, col: P.ink, align: 'left' });
         px += Ar.measure(ctx, labels[k], fs);
+        if (pt.id === sh.special) { Ar.text(ctx, '★', px - Ar.measure(ctx, labels[k], fs) - is + 1.5, cy - is / 2 + 2.5, { size: 6.5, col: '#f2b705', ol: P.ink, olw: 1.6 }); }
         if (pt.n > 1 && !badge) { Ar.text(ctx, ' ×' + pt.n, px, cy + 0.5, { size: fs, col: '#d63a5a', align: 'left' }); px += Ar.measure(ctx, ' ×' + pt.n, fs); }
         px += 4;
       });
@@ -575,7 +579,10 @@
     const st = sh.stats;
     const earned = st.orderTips + st.matchBonus + st.hustle + st.catering;
     Ar.text(ctx, SA.fmtMoney(earned), 158, 14, { size: 14, col: P.gold });
-    Ar.text(ctx, 'TIPS', 158, 29, { size: 7, col: P.sky });
+    if (sh.review && !sh.done) { // performance review: live star meter in place of the TIPS label
+      const got = Math.min(3, sh.starRating().stars);
+      Ar.text(ctx, 'REVIEW ' + '★'.repeat(got) + '☆'.repeat(Math.max(0, sh.review.need - got)), 158, 29, { size: 7, col: got >= sh.review.need ? '#7bed9f' : P.gold });
+    } else Ar.text(ctx, 'TIPS', 158, 29, { size: 7, col: P.sky });
     const ch = sh.chain, m = SA.chainMult(ch.count);
     const chCol = ch.flash > 0 && Math.floor(t * 10) % 2 ? '#fff' : (m >= 2 ? '#ff7b39' : m > 1 ? P.gold : '#fff');
     Ar.text(ctx, m.toFixed(1) + '×', 218, 14, { size: 12, col: chCol });

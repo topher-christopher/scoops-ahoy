@@ -55,7 +55,7 @@ every guest of that type uses your images.
 | `guest.<type>.sit` | 52 × 64 | 156 × 192 | 26, 52 (waist at the table top) | Upper body only; the table hides the rest |
 | `guest.<type>.hand` | 52 × 64 | 156 × 192 | 26, 52 | Seated with a hand up (ready to order) |
 | `server.stand` | 52 × 76 | 156 × 228 | 26, 74 | Your sailor |
-| `server.walk` | 52 × 76 | 156 × 228 | 26, 74 | Alternates with `.stand` while walking |
+| `server.walk` | 52 × 76 | 156 × 228 | 26, 74 | Alternates with `.stand` while walking. Your PNGs replace every uniform from the shop, since uniforms recolour the drawn sailor |
 
 `<type>` is one of `shopper`, `kid`, `couple`, `insider`, `security`, `teens` or `critic`. Kids
 are drawn at 86% size.

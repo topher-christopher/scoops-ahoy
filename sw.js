@@ -3,7 +3,7 @@ const CACHE = 'scoops-ahoy-v3';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './css/style.css', './art/manifest.js',
   './js/data.js', './js/save.js', './js/audio.js', './js/art.js', './js/belt.js', './js/shift.js',
-  './js/render.js', './js/ui.js', './js/main.js', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
+  './js/render.js', './js/ui.js', './js/sharecard.js', './js/main.js', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));

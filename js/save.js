@@ -1,4 +1,5 @@
-// Career persistence, workweek pacing (scheduled vs cover shifts), dual-gate promotions, prestige
+// Career persistence and the daily rhythm: scheduled shifts that save up, regulars, daily goals,
+// weekday themes, promotion gates + performance reviews, prestige, shop purchases.
 (function (SA) {
   'use strict';
 
@@ -7,7 +8,7 @@
 
   function fresh() {
     return {
-      version: 1,
+      version: 2,
       shiftsWorked: 0,
       seniority: 0,
       careerTips: 0,
@@ -17,7 +18,15 @@
       licenses: {},
       gear: {},
       decor: {},
-      day: { date: '', count: 0 },
+      uniforms: { classic: true },
+      uniform: 'classic',
+      pins: {},
+      day: { date: '', count: 0 },          // shifts played on the last day you played
+      sched: { date: '', left: SA.SCHED_PER_DAY }, // scheduled shifts available (they save up)
+      lastPlayed: '',
+      regs: { level: 0, last: '' },         // how many regulars know you
+      daily: null,                          // today's goals + special flavour
+      reviewFails: 0,
       riftMode: false,
       bestCombo: 0,
       totalServed: 0,
@@ -35,6 +44,19 @@
     const d = new Date();
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
+  // whole calendar days from a to b ('YYYY-MM-DD'), 0 if either is missing
+  function daysBetween(a, b) {
+    if (!a || !b) return 0;
+    const u = x => { const p = x.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]) / 86400000; };
+    return Math.round(u(b) - u(a));
+  }
+  // small seeded RNG so a day's goals and special are the same all day
+  function seeded(str) {
+    let h = 1779033703 ^ str.length;
+    for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+    let a = h >>> 0;
+    return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
 
   let s = load();
 
@@ -43,10 +65,18 @@
       const raw = localStorage.getItem(KEY);
       if (raw) {
         const data = JSON.parse(raw);
-        const base = fresh();
-        const merged = Object.assign(base, data);
+        const merged = Object.assign(fresh(), data);
         merged.settings = Object.assign(fresh().settings, data.settings || {});
         merged.day = Object.assign({ date: '', count: 0 }, data.day || {});
+        merged.uniforms = Object.assign({ classic: true }, data.uniforms || {});
+        // saves from before scheduled shifts could save up
+        if (!data.sched) {
+          const t = todayStr();
+          merged.sched = { date: t, left: merged.day.date === t ? Math.max(0, SA.SCHED_PER_DAY - merged.day.count) : SA.SCHED_PER_DAY };
+        }
+        if (!data.lastPlayed) merged.lastPlayed = merged.day.date || '';
+        if (!data.uniform && merged.rank >= 7) merged.uniform = 'gold';
+        merged.version = 2;
         return merged;
       }
     } catch (e) { /* corrupted save: start fresh */ }
@@ -72,11 +102,86 @@
 
   function ownedList(cat) { return SA.ORDER[cat].filter(owns); }
 
-  function shiftsToday() {
-    return s.day.date === todayStr() ? s.day.count : 0;
+  // ---------------------------------------------------------------------------
+  // Day rollover: scheduled shifts save up; new daily goals and special each day.
+  function refresh() {
+    const t = todayStr();
+    if (s.sched.date !== t) {
+      const d = s.sched.date ? Math.max(1, daysBetween(s.sched.date, t)) : 0;
+      s.sched = { date: t, left: Math.min(SA.SCHED_CAP, s.sched.left + SA.SCHED_PER_DAY * d) };
+    }
+    if (!s.daily || s.daily.date !== t) s.daily = makeDaily(t);
   }
 
-  function isScheduled() { return shiftsToday() < 2; }
+  // Targets are set so an average player needs about a day's two shifts. Tuned from test-bot shifts
+  // (the bot plays near-perfectly, so its single-shift totals sit just above these numbers).
+  function goalTarget(kind, rank, p, special) {
+    switch (kind) {
+      case 'served': return 18 + 3 * rank;
+      case 'vessel': return p === 'boat' ? 5 + Math.floor(rank / 2) : 11 + rank;
+      case 'flavor': return p === special ? 20 + 3 * rank : 8 + rank;
+      case 'topping': return Math.round(28 / Math.max(1, ownedList('topping').length)) + rank;
+      case 'sauce': return 9 + rank;
+      case 'match': return 18 + rank;
+      case 'gold': return 4 + 2 * rank;
+      case 'pizza': return 6;
+      case 'combo': return rank <= 2 ? 8 : rank <= 5 ? 12 : 15;
+      case 'chain': return rank <= 4 ? 3 : 4;
+      default: return 1;
+    }
+  }
+
+  function makeDaily(date) {
+    const rnd = seeded('scoops|' + date);
+    const pick = arr => arr[Math.floor(rnd() * arr.length)];
+    const flavors = ownedList('scoop');
+    const special = pick(flavors);
+    const pool = [
+      ['served'], ['vessel', pick(ownedList('vessel'))], ['flavor', rnd() < 0.5 ? special : pick(flavors)],
+      ['topping', pick(ownedList('topping'))], ['match'], ['gold'], ['combo'], ['chain'], ['perfect'],
+    ];
+    if (ownedList('sauce').length) pool.push(['sauce']);
+    if (s.rank >= 4) pool.push(['pizza']);
+    const goals = [];
+    const used = {};
+    // the special-flavour goal shows up most days; the other two are random
+    if (rnd() < 0.6) { goals.push(['flavor', special]); used.flavor = true; }
+    while (goals.length < 3) {
+      const g = pick(pool);
+      if (used[g[0]]) continue;
+      used[g[0]] = true; goals.push(g);
+    }
+    const reward = SA.GOAL_REWARD[s.rank - 1];
+    return {
+      date, special,
+      goals: goals.map(g => ({ kind: g[0], p: g[1] || null, t: goalTarget(g[0], s.rank, g[1], special), prog: 0, done: false, reward })),
+    };
+  }
+  function goalText(g) { return SA.GOAL_KINDS[g.kind].text(g.t, g.p); }
+
+  function daily() { refresh(); return s.daily; }
+  function theme(date) {
+    const d = date ? new Date(date + 'T12:00:00') : new Date();
+    return SA.WEEKDAYS[d.getDay()];
+  }
+
+  function schedLeft() { refresh(); return s.sched.left; }
+  function isScheduled() { return schedLeft() > 0; }
+  function shiftsToday() { return s.day.date === todayStr() ? s.day.count : 0; }
+
+  // days since you last punched out (0 = today)
+  function daysAway() { return s.lastPlayed ? daysBetween(s.lastPlayed, todayStr()) : 0; }
+  function welcomeBack() { return s.shiftsWorked > 0 && daysAway() >= 3; } // missed 2+ whole days
+
+  // Regulars: +1 for each day you play after playing the day before; a break only fades them slowly.
+  function regularsLevel() {
+    const r = s.regs, t = todayStr();
+    if (r.last === t) return r.level;
+    if (!r.last) return 1;
+    const missed = Math.max(0, daysBetween(r.last, t) - 1);
+    return Math.min(SA.REGULARS_MAX, Math.max(0, r.level - Math.ceil(missed / 2)) + 1);
+  }
+  function knownRegulars() { return SA.REGULARS.slice(0, regularsLevel()); }
 
   function nextShiftNumber() { return s.shiftsWorked + 1; }
 
@@ -91,6 +196,16 @@
   function prestigeMult() { return 1 + 0.05 * s.prestige; }
 
   function fmtSen(v) { return (Math.round(v * 100) / 100).toString(); }
+
+  // ---------------------------------------------------------------------------
+  // Promotions: meet both gates (seniority + career tips), then pass a performance review shift.
+  function reviewInfo() {
+    const nr = nextRank();
+    if (!nr || s.seniority < nr.sen || s.careerTips < nr.tips) return null;
+    const base = nr.id === 2 ? 2 : 3;
+    const need = Math.max(2, base - (s.reviewFails >= 3 ? 1 : 0));
+    return { rank: nr.id, title: nr.title, need, fails: s.reviewFails };
+  }
 
   function promotionStatus() {
     const nr = nextRank();
@@ -108,41 +223,63 @@
     const tipOk = s.careerTips >= nr.tips;
     const shiftsLeft = Math.max(0, Math.ceil(nr.sen - s.seniority));
     const tipsLeft = Math.max(0, nr.tips - s.careerTips);
+    const review = reviewInfo();
     let msg;
-    if (senOk && tipOk) msg = 'Both gates met! Promotion lands at your next clock-out.';
-    else if (tipOk) msg = 'Tip Quota Met! Complete ' + shiftsLeft + ' more shift' + (shiftsLeft === 1 ? '' : 's') + ' for Seniority.';
-    else if (senOk) msg = 'Seniority Met! Bank ' + SA.fmtMoney(tipsLeft) + ' more in Tips to promote.';
-    else msg = shiftsLeft + ' more shifts and ' + SA.fmtMoney(tipsLeft) + ' in tips to ' + nr.title + '.';
+    if (review) msg = 'Both gates met! Your next shift is a Performance Review: earn ' + '★'.repeat(review.need) + ' to become ' + nr.title + '.';
+    else if (tipOk) msg = 'Tip quota met! ' + shiftsLeft + ' more shift' + (shiftsLeft === 1 ? '' : 's') + ' of seniority, then a performance review.';
+    else if (senOk) msg = 'Seniority met! Bank ' + SA.fmtMoney(tipsLeft) + ' more in tips, then a performance review.';
+    else msg = shiftsLeft + ' more shifts and ' + SA.fmtMoney(tipsLeft) + ' in tips, then a performance review.';
     const senBase = cur.sen, tipBase = cur.tips;
     return {
-      max: false, next: nr, senOk, tipOk, shiftsLeft, tipsLeft, msg,
+      max: false, next: nr, senOk, tipOk, shiftsLeft, tipsLeft, msg, review,
       senPct: SA.clamp((s.seniority - senBase) / Math.max(1, nr.sen - senBase), 0, 1),
       tipPct: SA.clamp((s.careerTips - tipBase) / Math.max(1, nr.tips - tipBase), 0, 1),
       senNeed: nr.sen, tipNeed: nr.tips,
     };
   }
 
+  function setRank(r) {
+    s.rank = r;
+    if (r >= 7) { s.uniforms.gold = true; s.uniform = 'gold'; }
+  }
+
+  // Prestige stars at Admiral (promotions themselves happen through reviews in commitShift).
   function checkPromotions() {
-    const promoted = [];
-    let nr = nextRank();
-    while (nr && s.seniority >= nr.sen && s.careerTips >= nr.tips) {
-      s.rank = nr.id;
-      promoted.push(nr);
-      nr = nextRank();
-    }
     let stars = 0;
     if (s.rank >= 8) {
       const earned = Math.max(0, Math.floor((s.seniority - 250) / 25));
       if (earned > s.prestige) { stars = earned - s.prestige; s.prestige = earned; }
     }
-    return { promoted, stars };
+    return { promoted: [], stars };
   }
 
   // Apply a finished shift's paystub to the career and persist it.
   function commitShift(stub) {
+    refresh();
     const today = todayStr();
+    const res = { promoted: [], stars: 0, review: null, newRegular: null, goals: [] };
+
+    // scheduled shifts, days, regulars
+    if (stub.scheduled) s.sched.left = Math.max(0, s.sched.left - 1);
     if (s.day.date !== today) s.day = { date: today, count: 0 };
     s.day.count += 1;
+    if (s.regs.last !== today) {
+      const lvl = regularsLevel();
+      if (lvl > s.regs.level) res.newRegular = SA.REGULARS[lvl - 1];
+      s.regs = { level: lvl, last: today };
+    }
+    s.lastPlayed = today;
+
+    // daily goals (the paystub already paid any bonus)
+    if (stub.goals && s.daily && s.daily.date === stub.goalsDate) {
+      stub.goals.forEach((v, i) => {
+        const g = s.daily.goals[i];
+        if (!g) return;
+        g.prog = SA.GOAL_KINDS[g.kind].max ? Math.max(g.prog, v) : g.prog + v;
+        if (!g.done && g.prog >= g.t) { g.done = true; res.goals.push(g); }
+      });
+    }
+
     s.shiftsWorked += 1;
     s.seniority = Math.round((s.seniority + stub.credit) * 100) / 100;
     s.careerTips += stub.net;
@@ -151,14 +288,38 @@
     s.totalServed += stub.served;
     s.totalSecret += stub.secret;
     s.bestNet = Math.max(s.bestNet, stub.net);
+
+    // performance review
+    if (stub.review) {
+      const passed = stub.stars >= stub.review.need;
+      res.review = Object.assign({ passed, stars: stub.stars }, stub.review);
+      if (passed) {
+        setRank(stub.review.rank);
+        res.promoted.push(SA.RANKS[stub.review.rank - 1]);
+        s.reviewFails = 0;
+      } else s.reviewFails += 1;
+    }
+
     s.history.unshift({
       n: stub.number, type: stub.typeShort, net: stub.net, stars: stub.stars,
-      date: today, sched: stub.scheduled,
+      date: today, sched: stub.scheduled, review: res.review ? (res.review.passed ? 'pass' : 'fail') : undefined,
     });
     if (s.history.length > 8) s.history.length = 8;
-    const res = checkPromotions();
+    res.stars = checkPromotions().stars;
     save();
     return res;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Shop
+  function uniformDef(id) { return SA.UNIFORMS.find(u => u.id === (id || s.uniform)) || SA.UNIFORMS[0]; }
+  function ownsUniform(id) {
+    const u = uniformDef(id);
+    return u.earned ? s.rank >= u.rank : u.cost === 0 || !!s.uniforms[id];
+  }
+  function wear(id) {
+    if (!ownsUniform(id)) return false;
+    s.uniform = id; save(); return true;
   }
 
   function buy(kind, id) {
@@ -173,14 +334,24 @@
       cost = item.cost;
     } else if (kind === 'decor') {
       item = SA.DECOR.find(d => d.id === id);
-      if (!item || s.decor[id]) return false;
+      if (!item || s.decor[id] || s.rank < (item.rank || 1)) return false;
+      cost = item.cost;
+    } else if (kind === 'uniform') {
+      item = SA.UNIFORMS.find(u => u.id === id);
+      if (!item || item.earned || ownsUniform(id) || s.rank < item.rank) return false;
+      cost = item.cost;
+    } else if (kind === 'pin') {
+      item = SA.PIN_LIST.find(p => p.id === id);
+      if (!item || s.pins[id] || s.rank < item.rank) return false;
       cost = item.cost;
     } else return false;
     if (s.wallet < cost) return false;
     s.wallet -= cost;
     if (kind === 'license') s.licenses[id] = true;
     else if (kind === 'gear') s.gear[id] = true;
-    else s.decor[id] = true;
+    else if (kind === 'decor') s.decor[id] = true;
+    else if (kind === 'uniform') { s.uniforms[id] = true; s.uniform = id; }
+    else s.pins[id] = true;
     save();
     return true;
   }
@@ -188,8 +359,10 @@
   SA.Career = {
     get s() { return s; },
     save, reset, load: () => { s = load(); },
-    rankInfo, nextRank, owns, ownedList,
-    isScheduled, shiftsToday, nextShiftNumber, nextShiftType,
-    prestigeMult, promotionStatus, checkPromotions, commitShift, buy, fmtSen, todayStr,
+    rankInfo, nextRank, owns, ownedList, setRank,
+    refresh, daily, goalText, theme, schedLeft, isScheduled, shiftsToday, daysAway, welcomeBack,
+    regularsLevel, knownRegulars, nextShiftNumber, nextShiftType,
+    prestigeMult, reviewInfo, promotionStatus, checkPromotions, commitShift,
+    uniformDef, ownsUniform, wear, buy, fmtSen, todayStr, daysBetween,
   };
 })(window.SA);

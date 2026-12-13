@@ -54,7 +54,28 @@
       this.hintsOn = s.shiftsWorked < 3 || !!opts.hints;
       this.hint = null;
       this.belt = new SA.Belt(this);
-      this.showBanner(this.type.name.toUpperCase(), 'SHIFT #' + this.number + ' - ' + this.phase.name, 2.6);
+
+      // the day around this shift
+      C.refresh();
+      this.theme = C.theme();
+      this.daily = C.daily();
+      this.special = this.daily.special;
+      this.review = C.reviewInfo();
+      this.welcome = C.welcomeBack();
+      // goals: progress made during this shift (added to the day's progress at punch-out)
+      this.gp = this.daily.goals.map(() => 0);
+      this.goalHit = this.daily.goals.map(() => false);
+      // regulars who know you drop by (up to 3 a shift), each once
+      const known = C.knownRegulars().slice();
+      const visits = [];
+      for (let i = 0; i < 3 && known.length; i++) visits.push(known.splice(Math.floor(Math.random() * known.length), 1)[0]);
+      this.regularsDue = visits.map((r, i) => ({ reg: r, at: this.len * (0.12 + 0.72 * (i + Math.random() * 0.8) / Math.max(1, visits.length)) }))
+        .sort((a, b) => a.at - b.at);
+
+      this.bannerQ = [];
+      this.showBanner(this.type.name.toUpperCase(), 'SHIFT #' + this.number + ' · ' + this.theme.name.toUpperCase(), 2.6);
+      if (this.review) this.bannerQ.push(['PERFORMANCE REVIEW', 'EARN ' + '★'.repeat(this.review.need) + ' TO BECOME ' + this.review.title.toUpperCase(), 3.2]);
+      if (this.welcome) this.bannerQ.push(['WELCOME BACK!', 'THE REGULARS MISSED YOU · +$' + SA.WELCOME_BACK + ' BONUS', 2.6]);
     }
 
     uid() { return this._id++; }
@@ -77,6 +98,7 @@
       for (const f of this.floaters) f.t += dt;
       this.floaters = this.floaters.filter(f => f.t < 1.4);
       if (this.banner) { this.banner.t += dt; if (this.banner.t > this.banner.dur) this.banner = null; }
+      if (!this.banner && this.bannerQ && this.bannerQ.length) { const b = this.bannerQ.shift(); this.showBanner(b[0], b[1], b[2]); }
       if (this.chain.flash > 0) this.chain.flash -= dt;
       if (this.done) { this.doneT += dt; this.belt.update(dt); return; }
       this.t += dt;
@@ -101,10 +123,14 @@
         this.spawnT -= dt;
         if (this.spawnT <= 0) {
           this.spawnParty();
-          if (Math.random() < this.phase.group) this.spawnParty();
+          if (Math.random() < this.phase.group + (this.theme.group || 0) + (this.finalRush() ? 0.1 : 0)) this.spawnParty();
           this.spawnT = this.nextSpawnGap();
         }
         if (this.criticAt > 0 && this.t >= this.criticAt) { this.criticAt = -1; this.spawnParty('critic'); }
+        if (this.regularsDue.length && this.t >= this.regularsDue[0].at) {
+          if (this.queue.length < 4) this.spawnRegular(this.regularsDue.shift().reg);
+          else this.regularsDue[0].at = this.t + 4;
+        }
         if (this.cateringAt.length && this.t >= this.cateringAt[0]) { this.cateringAt.shift(); this.addCatering(); }
       }
 
@@ -117,6 +143,7 @@
       if (this.lastCall && (this.floorClear() || this.lastCallT > 150)) {
         this.done = true; this.doneT = 0;
         this.tickets = [];
+        if (this.stats.walkouts === 0 && this.stats.served > 0) this.goalEvent('perfect', null, 1);
         this.showBanner('SHIFT COMPLETE', 'PUNCH OUT TO PRINT YOUR PAYSTUB', 999);
         SA.Audio.play('promote');
       }
@@ -131,8 +158,11 @@
     nextSpawnGap() {
       const seats = this.booths.length;
       const capF = SA.clamp(1 - (seats - 3) * 0.12, 0.6, 1);
-      return this.phase.spawn * capF * (1.25 - 0.3 * this.diff) * SA.rand(0.8, 1.2);
+      return this.phase.spawn * capF * (1.25 - 0.3 * this.diff) * SA.rand(0.8, 1.2) * (this.theme.spawn || 1) * (this.finalRush() ? this.theme.finalRush : 1);
     }
+
+    // Friday Premiere Night: the last phase of the day hits harder
+    finalRush() { return !!this.theme.finalRush && this.phaseIdx === this.type.phases.length - 1; }
 
     // ---------------------------------------------------------------------------
     // Customers
@@ -143,7 +173,7 @@
         const T = SA.CUSTOMERS[id];
         if (T.weight <= 0 || this.number < T.shift || this.rank < T.rank) continue;
         if (id === 'teens' && !this.booths.some(b => b.cap >= 4)) continue;
-        entries.push([id, T.weight]);
+        entries.push([id, T.weight * ((this.theme.custMul && this.theme.custMul[id]) || 1)]);
       }
       return SA.weighted(entries);
     }
@@ -167,6 +197,22 @@
       this.parties.push(p);
       this.layoutQueue();
       if (T.critic) { this.float('THE FOOD CRITIC HAS ARRIVED!', 190, 60, SA.Art.P.gold, true); SA.Audio.play('bell'); }
+    }
+
+    // A regular: always a party of one, orders "the usual", a bit more patient, tips 25% more.
+    spawnRegular(reg) {
+      const T = SA.CUSTOMERS.shopper;
+      const door = SA.LAYOUT.door;
+      const u = reg.usual;
+      const p = {
+        id: this.uid(), type: 'shopper', T, size: 1, hearts: T.hearts + 1, max: T.hearts + 1, state: 'arrive',
+        booth: null, ticket: null, t: 0, x: door.x, y: door.y, tx: door.x, ty: door.y, regular: reg,
+        looks: [reg.look], order: [{ kind: 'icecream', vessel: u.vessel, scoops: u.scoops.slice(), sauce: null, toppings: u.toppings.slice() }], tip: 0, flash: 0,
+      };
+      this.queue.push(p);
+      this.parties.push(p);
+      this.layoutQueue();
+      this.float('★ ' + reg.name.toUpperCase() + ' IS HERE', 120, 70, SA.Art.P.gold);
     }
 
     layoutQueue() {
@@ -220,17 +266,18 @@
     genIceCream(o) {
       const C = SA.Career;
       const vessels = C.ownedList('vessel'), flavors = C.ownedList('scoop'), sauces = C.ownedList('sauce'), tops = C.ownedList('topping');
-      const vessel = SA.weighted(vessels.map(v => [v, v === 'boat' ? 2 : 4]));
+      const th = this.theme;
+      const vessel = SA.weighted(vessels.map(v => [v, (v === 'boat' ? 2 : 4) * ((th.vessel && th.vessel[v]) || 1)]));
       let ns;
       if (vessel === 'boat') ns = o.simple ? 2 : 3;
       else if (o.simple) ns = 1;
-      else ns = SA.weighted([[1, 45 - 15 * o.picky], [2, 40], [3, 15 + 20 * o.picky + (o.critic ? 20 : 0)]]);
+      else ns = SA.weighted(th.scoops || [[1, 45 - 15 * o.picky], [2, 40], [3, 15 + 20 * o.picky + (o.critic ? 20 : 0)]]);
       // early shifts stay gentle
       if (this.number <= 3) ns = Math.min(ns, 2);
       const scoops = [];
-      for (let i = 0; i < ns; i++) scoops.push(SA.pick(flavors));
+      for (let i = 0; i < ns; i++) scoops.push(SA.weighted(flavors.map(f => [f, f === this.special ? 2 : 1])));
       const sauce = (sauces.length && !o.simple && Math.random() < 0.4) ? SA.pick(sauces) : null;
-      let nt = o.simple ? (Math.random() < 0.5 ? 1 : 0) : SA.weighted([[0, 25], [1, 45], [2, 30]]);
+      let nt = o.simple ? (Math.random() < 0.5 ? 1 : 0) : SA.weighted(th.tops || [[0, 25], [1, 45], [2, 30]]);
       nt = Math.min(nt, tops.length);
       return { kind: 'icecream', vessel, scoops, sauce, toppings: shuffle(tops).slice(0, nt) };
     }
@@ -244,14 +291,14 @@
     itemValue(r) {
       if (r.kind === 'pizza') return Math.min(36, 24 + 4 * r.toppings.length);
       let v = SA.ING[r.vessel].value;
-      for (const s of r.scoops) v += SA.ING[s].value + (this.gear.scooper ? 1 : 0);
+      for (const s of r.scoops) v += SA.ING[s].value * (s === this.special ? 2 : 1) + (this.gear.scooper ? 1 : 0);
       if (r.sauce) v += SA.ING[r.sauce].value;
       for (const t of r.toppings) v += SA.ING[t].value;
       return v;
     }
 
     updateParties(dt) {
-      const decayBase = this.type.patience * this.phase.decay * (1 + 0.25 * this.diff);
+      const decayBase = this.type.patience * this.phase.decay * (1 + 0.25 * this.diff) * (this.theme.decay || 1);
       const cush = this.gear.cushions ? 0.85 : 1;
       const anyDirty = this.booths.some(b => b.dirty);
       for (const p of this.parties) {
@@ -300,6 +347,7 @@
       p.tx = b.ax; p.ty = b.ay;
       const mult = this.action('seat');
       if (p.size === b.cap) {
+        this.goalEvent('match', null, 1);
         const bonus = Math.round(8 * mult);
         this.stats.matchBonus += bonus;
         this.float('TABLE MATCH +$' + bonus, b.x + b.w / 2, b.y + 22, SA.Art.P.gold);
@@ -315,6 +363,7 @@
       if (ch.type === type) ch.count++;
       else { ch.count = (this.gear.jukebox && ch.count >= 2) ? 2 : 1; ch.type = type; }
       this.stats.bestChain = Math.max(this.stats.bestChain, ch.count);
+      this.goalEvent('chain', null, ch.count);
       if (ch.count >= 2) { SA.Audio.play('chain', ch.count); ch.flash = 0.7; }
       return SA.chainMult(ch.count);
     }
@@ -446,7 +495,7 @@
       }
       const b = p.booth;
       const tk = {
-        id: this.uid(), party: p, booth: b, color: b.color, label: b.id, catering: false,
+        id: this.uid(), party: p, booth: b, color: b.color, label: b.id, catering: false, regular: p.regular ? p.regular.name : null,
         secret: p.order.some(r => r.kind === 'pizza'),
         items: p.order.map(r => ({ recipe: r, done: false, hidden: -1, revealed: true })),
       };
@@ -512,6 +561,7 @@
       it.done = true;
       this.combo++;
       this.stats.bestCombo = Math.max(this.stats.bestCombo, this.combo);
+      this.goalEvent('combo', null, this.combo);
       const cm = this.comboMult();
       this.float(this.combo > 1 ? 'COMBO ' + this.combo + '  ' + cm.toFixed(1) + 'x' : 'PERFECT!', SA.clamp(coaster.x, 60, 250), SA.Belt.BELT_Y - 76, '#7bed9f', false, 'k');
       SA.Audio.play('good');
@@ -558,6 +608,7 @@
       const mult = this.action('serve');
       let tip = (base + speed) * mult * (tk.comboMult || 1);
       if (p.T.tipMult) tip *= p.T.tipMult;
+      if (p.regular) tip *= 1.25;
       if (fast && this.type.speedTip) tip *= 1 + this.type.speedTip;
       tip += pizzas * 5;
       p.tip = Math.round(tip);
@@ -567,6 +618,16 @@
       this.stats.served++;
       this.stats.secret += pizzas;
       if (fast) this.stats.speedServes++;
+      this.goalEvent('served', null, 1);
+      if (fast) this.goalEvent('gold', null, 1);
+      for (const it of tk.items) {
+        const r = it.recipe;
+        if (r.kind === 'pizza') { this.goalEvent('pizza', null, 1); continue; }
+        this.goalEvent('vessel', r.vessel, 1);
+        for (const f of r.scoops) this.goalEvent('flavor', f, 1);
+        for (const tp of r.toppings) this.goalEvent('topping', tp, 1);
+        if (r.sauce) this.goalEvent('sauce', null, 1);
+      }
       const b = p.booth;
       this.float(fast ? 'GOLD SERVICE +$' + speed : 'SERVED', b.x + b.w / 2, b.y + 20, fast ? SA.Art.P.gold : '#fff');
       if (pizzas) this.float('SECRET STASH +$' + pizzas * 5, b.x + b.w / 2, b.y + 34, SA.Art.P.pink);
@@ -631,6 +692,41 @@
     }
 
     // ---------------------------------------------------------------------------
+    // Daily goals (live) and the star rating
+    // ---------------------------------------------------------------------------
+    goalEvent(kind, param, amount) {
+      this.daily.goals.forEach((g, i) => {
+        if (g.kind !== kind || (g.p && g.p !== param)) return;
+        const max = SA.GOAL_KINDS[kind].max;
+        this.gp[i] = max ? Math.max(this.gp[i], amount) : this.gp[i] + amount;
+        const total = max ? Math.max(g.prog, this.gp[i]) : g.prog + this.gp[i];
+        if (!g.done && !this.goalHit[i] && total >= g.t) {
+          this.goalHit[i] = true;
+          this.float('DAILY GOAL! +$' + g.reward, 180, 96, '#7bed9f', true);
+          SA.Audio.play('chain', 4);
+        }
+      });
+    }
+    goalProgress(i) { // the day's progress including this shift
+      const g = this.daily.goals[i], max = SA.GOAL_KINDS[g.kind].max;
+      return Math.min(g.t, max ? Math.max(g.prog, this.gp[i]) : g.prog + this.gp[i]);
+    }
+
+    cleanGrade() { const d = this.stats.dirtySec; return d < 10 ? 'A' : d < 30 ? 'B' : d < 60 ? 'C' : 'D'; }
+    starRating() {
+      const st = this.stats;
+      const total = st.served + st.walkouts;
+      const sat = total ? st.served / total : 1;
+      const clean = this.cleanGrade();
+      let stars = 1;
+      if (sat >= 0.85) stars++;
+      if ((clean === 'A' || clean === 'B') && st.bestCombo >= 5) stars++;
+      if (st.criticWalk) stars = Math.max(1, stars - 1);
+      if (st.criticRave) stars = Math.min(5, stars * 2);
+      return { stars, sat, clean };
+    }
+
+    // ---------------------------------------------------------------------------
     // Paystub
     // ---------------------------------------------------------------------------
     paystub() {
@@ -640,18 +736,13 @@
       const shiftBonus = Math.round(gross * (this.type.tipMult - 1));
       const prestigeBonus = Math.round((gross + shiftBonus) * (C.prestigeMult() - 1));
       const stipend = this.scheduled ? 50 : 0;
+      const welcome = this.welcome ? SA.WELCOME_BACK : 0;
+      const goalBonus = this.daily.goals.reduce((a, g, i) => a + (this.goalHit[i] ? g.reward : 0), 0);
       const restock = 15;
       const trashFee = st.trashed * 2;
       const cleanFee = Math.min(40, Math.round(st.dirtySec * 0.25));
-      const net = Math.max(0, gross + shiftBonus + prestigeBonus + stipend - restock - trashFee - cleanFee);
-      const clean = st.dirtySec < 10 ? 'A' : st.dirtySec < 30 ? 'B' : st.dirtySec < 60 ? 'C' : 'D';
-      const total = st.served + st.walkouts;
-      const sat = total ? st.served / total : 1;
-      let stars = 1;
-      if (sat >= 0.85) stars++;
-      if ((clean === 'A' || clean === 'B') && st.bestCombo >= 5) stars++;
-      if (st.criticWalk) stars = Math.max(1, stars - 1);
-      if (st.criticRave) stars = Math.min(5, stars * 2);
+      const net = Math.max(0, gross + shiftBonus + prestigeBonus + stipend + welcome + goalBonus - restock - trashFee - cleanFee);
+      const { stars, sat, clean } = this.starRating();
       return {
         number: this.number, typeId: this.typeId, typeName: this.type.name, typeShort: this.type.short,
         clock: SA.fmtClock(this.type.clock[0]) + ' - ' + SA.fmtClock(this.type.clock[1]),
@@ -661,6 +752,11 @@
         shiftBonus, shiftMult: this.type.tipMult, prestigeBonus, prestige: C.s.prestige,
         stipend, restock, trashFee, cleanFee, clean, net, stars, sat, criticRave: st.criticRave,
         bestChain: st.bestChain, speedServes: st.speedServes,
+        welcome, goalBonus, goals: this.gp.slice(), goalsDate: this.daily.date,
+        goalsHit: this.daily.goals.filter((g, i) => this.goalHit[i]).map(g => ({ text: SA.Career.goalText(g), reward: g.reward })),
+        review: this.review ? { rank: this.review.rank, title: this.review.title, need: this.review.need } : null,
+        theme: this.theme.name, special: this.special,
+        why: { sat, clean, combo: st.bestCombo },
       };
     }
   }

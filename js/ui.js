@@ -32,7 +32,63 @@
 
   function starStr(n) { return n > 0 ? '★'.repeat(n) : '-'; }
 
+  const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  // '2026-12-12' -> { md: 'DEC 12', day: 'SAT' }
+  function fmtDate(iso) {
+    const p = String(iso).split('-').map(Number);
+    if (p.length < 3 || !p[1]) return { md: String(iso), day: '' };
+    return { md: MONTHS[p[1] - 1] + ' ' + p[2], day: DAYS[new Date(p[0], p[1] - 1, p[2]).getDay()] };
+  }
+  const titleCase = str => String(str).toLowerCase().replace(/(^|[\s-])\w/g, c => c.toUpperCase());
+
+  // Gold rank medal with the rank number (an anchor for Admiral).
+  function medal(rank, cls) {
+    return '<div class="medal ' + (cls || '') + '"><span>' + (rank >= 8 ? '⚓' : rank) + '</span></div>';
+  }
+  function pips(rank) {
+    let h = '<div class="pips" aria-label="Rank ' + rank + ' of 8">';
+    for (let i = 1; i <= 8; i++) h += '<i class="' + (i < rank ? 'on' : i === rank ? 'cur' : '') + '"></i>';
+    return h + '</div>';
+  }
+
+  function welcomeCard(C) {
+    if (!C.welcomeBack()) return '';
+    return '<section class="welcome"><b>Welcome back!</b><span>You were away ' + C.daysAway() + ' days. You have ' + C.schedLeft() +
+      ' scheduled shifts saved up, and your first shift back pays a +' + $(SA.WELCOME_BACK) + ' bonus.</span></section>';
+  }
+
+  function goalsPanel(C) {
+    const d = C.daily();
+    const done = d.goals.filter(g => g.done).length;
+    return '<section class="panel goals"><h3>TODAY\'S GOALS <span class="count">' + done + ' / 3</span></h3>' + d.goals.map(g => {
+      const cur = Math.min(g.prog, g.t);
+      return '<div class="goal' + (g.done ? ' done' : '') + '"><div class="goal-top"><span>' + (g.done ? '✓ ' : '') + esc(C.goalText(g)) + '</span><b>+' + $(g.reward) + '</b></div>' +
+        '<div class="goal-bar"><i style="width:' + (cur / g.t * 100).toFixed(1) + '%"></i></div>' +
+        (g.t > 1 ? '<small>' + cur + ' / ' + g.t + (SA.GOAL_KINDS[g.kind].max ? ' best' : '') + '</small>' : '') + '</div>';
+    }).join('') + '<p class="fine-dark">New goals every day. Progress carries across today\'s shifts.</p></section>';
+  }
+
+  function regularsPanel(C) {
+    const lvl = C.regularsLevel();
+    const next = SA.REGULARS[lvl];
+    const known = SA.REGULARS.slice(0, lvl);
+    const chips = known.length
+      ? '<div class="regs">' + known.map(r => '<span><b>★ ' + esc(r.name) + '</b><small>' + esc(r.job) + '</small></span>').join('') + '</div>'
+      : '';
+    return '<section class="panel regulars"><h3>MALL REGULARS <span class="count">' + lvl + ' / ' + SA.REGULARS_MAX + '</span></h3>' +
+      '<p class="sub">Regulars drop by during your shifts, always order "the usual", wait longer and tip 25% more.</p>' + chips +
+      '<p class="fine-dark">' + (next ? 'Play again tomorrow and <b>' + esc(next.name) + '</b> (' + esc(next.job) + ') will start coming in.' : 'Every regular in the mall knows your name.') +
+      ' Missing a day or two only fades them slowly.</p></section>';
+  }
+
+  function plaque() {
+    return '<section class="plaque"><div class="plaque-in"><small>★ EMPLOYEES OF THE MONTH ★</small><b>Steve &amp; Robin</b>' +
+      '<span>The original Scoops Ahoy crew. Every shift in this parlor is served in their honor.</span><i>Ahoy!</i></div></section>';
+  }
+
   // ---------------------------------------------------------------------------
+  // The hub: employee badge, today's time card, goals, promotion progress, regulars, menu, history.
   function hub() {
     const C = SA.Career, s = C.s;
     const r = C.rankInfo();
@@ -40,84 +96,163 @@
     const T = SA.SHIFT_TYPES[typeId];
     const n = C.nextShiftNumber();
     const sched = C.isScheduled();
-    const today = C.shiftsToday();
     const ps = C.promotionStatus();
-    const rows = [];
-    for (let i = 0; i < 8; i++) {
-      const h = s.history[i];
-      rows.push(h
-        ? '<tr><td>' + esc(h.date.slice(5)) + '</td><td>#' + h.n + '</td><td>' + esc(h.type) + (h.sched ? '' : ' <i>cov</i>') + '</td><td>' + $(h.net) + '</td><td class="st">' + starStr(h.stars) + '</td></tr>'
-        : '<tr class="blank"><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>');
-    }
     const nr = ps.next;
-    const prestige = s.prestige ? ' <span class="prestige">' + '★'.repeat(Math.min(s.prestige, 10)) + ' +' + (s.prestige * 5) + '%</span>' : '';
+    const d = fmtDate(C.todayStr());
+    const left = C.schedLeft();
+    const theme = C.theme();
+    const special = SA.ING[C.daily().special];
+    const review = C.reviewInfo();
+    const ownedPins = SA.PIN_LIST.filter(p => s.pins[p.id]);
+
+    const badge =
+      '<section class="badge">' +
+      '<div class="badge-clip"></div>' +
+      '<div class="badge-top">' + medal(s.rank) +
+      '<div class="badge-id"><small>STAFF ID · RANK ' + s.rank + ' OF 8</small><b>' + esc(r.title) + '</b>' + pips(s.rank) +
+      (s.prestige ? '<span class="prestige">' + '★'.repeat(Math.min(s.prestige, 10)) + ' +' + (s.prestige * 5) + '% tips</span>' : '') +
+      '</div></div>' +
+      '<div class="badge-stats">' +
+      '<div><b class="money">' + $(s.wallet) + '</b><small>TIP JAR</small></div>' +
+      '<div><b>' + C.fmtSen(s.seniority) + '</b><small>SENIORITY</small></div>' +
+      '<div><b>' + s.shiftsWorked + '</b><small>SHIFTS WORKED</small></div>' +
+      '</div>' +
+      (ownedPins.length ? '<div class="badge-pins">' + ownedPins.map(p => '<i title="' + esc(p.name) + '">' + p.icon + '</i>').join('') + '<small>' + ownedPins.length + ' / ' + SA.PIN_LIST.length + ' PINS</small></div>' : '') +
+      '</section>';
+
     const riftToggle = s.rank >= 6
-      ? '<label class="rift-toggle"><input type="checkbox" data-act="rift" ' + (s.riftMode ? 'checked' : '') + '> After-Hours Rift Mode <small>(Upside-down shift · Mystery Shadow Orders · 2.0x tips)</small></label>'
+      ? '<label class="rift-toggle"><input type="checkbox" data-act="rift" ' + (s.riftMode ? 'checked' : '') + '><span><b>After-Hours Rift Mode</b><small>Upside-down shift · mystery shadow orders · 2.0× tips</small></span></label>'
       : '';
-    const dev = SA.dev ? '<div class="dev">DEV: <button data-act="dev-sen">+10 seniority</button><button data-act="dev-tips">+$10,000</button><button data-act="dev-promote">Check promotion</button><button data-act="dev-rank">Rank +1 (force)</button></div>' : '';
-    show(
-      '<div class="screen hub">' +
-      '<div class="brand">' + logo() + '<div class="tagline">STARCOURT SHIFT · STARCOURT MALL · EST. 1985</div></div>' +
-      '<div class="hub-grid">' +
-      '<div class="timecard" id="timecard">' +
-      '<div class="tc-head"><span>EMPLOYEE TIME CARD</span><span>WEEK OF ' + esc(C.todayStr()) + '</span></div>' +
-      '<div class="tc-line"><b>RANK</b><span>' + esc(r.title) + prestige + '</span></div>' +
-      '<div class="tc-line"><b>NEXT</b><span>Shift #' + n + ' · ' + esc(T.name) + '</span></div>' +
-      '<div class="tc-line sm"><b>HOURS</b><span>' + SA.fmtClock(T.clock[0]) + ' – ' + SA.fmtClock(T.clock[1]) + ' mall time · ' + SA.fmtDur(T.len) + ' real time + Last Call</span></div>' +
-      '<div class="tc-line sm"><b>NOTES</b><span>' + esc(T.blurb) + '</span></div>' +
+    const timecard =
+      '<section class="timecard" id="timecard">' +
+      '<div class="tc-slot"></div>' +
+      '<div class="tc-head"><span>EMPLOYEE TIME CARD</span><span>' + d.day + ' · ' + d.md + '</span></div>' +
+      '<div class="tc-shift"><small>NEXT UP · SHIFT #' + n + '</small><h2>' + esc(T.name) + '</h2></div>' +
+      '<div class="tc-chips"><span>🕚 ' + SA.fmtClock(T.clock[0]) + ' – ' + SA.fmtClock(T.clock[1]) + '</span><span>⏱ ' + SA.fmtDur(T.len) + ' + Last Call</span></div>' +
+      '<p class="tc-note">' + esc(T.blurb) + '</p>' +
+      '<div class="tc-today"><b>📅 ' + esc(theme.name) + '</b><span>' + esc(theme.blurb) + '</span></div>' +
+      '<div class="tc-special"><i>★</i><span>Today\'s special: <b>' + esc(special.name) + '</b>. Pays double per scoop, and guests order it more.</span></div>' +
+      (review ? '<div class="review"><b>⭐ PERFORMANCE REVIEW</b><span>Earn ' + '★'.repeat(review.need) + ' this shift to become <b>' + esc(review.title) + '</b>.</span>' +
+        '<small>★ for working the shift · ★ for serving 85% of guests · ★ for clean tables (B or better) plus a 5× combo.' + (review.fails ? ' Tries so far: ' + review.fails + '.' : '') + '</small></div>' : '') +
       '<div class="sched ' + (sched ? 'ok' : 'cover') + '">' + (sched
-        ? '● SCHEDULED SHIFT ' + (today + 1) + ' OF 2 TODAY — 100% seniority credit + $50 clock-in stipend'
-        : '● COVER / OVERTIME SHIFT — 100% tips, +0.25 seniority credit (scheduled shifts reset tomorrow)') + '</div>' +
-      '<table class="punches"><tr><th>DATE</th><th>SHIFT</th><th>TYPE</th><th>NET</th><th>RATING</th></tr>' + rows.join('') + '</table>' +
-      '<div class="stamp" id="stamp">PUNCHED IN<br><span>' + SA.fmtClock(T.clock[0]) + '</span></div>' +
-      '</div>' +
-      '<div class="side">' +
-      '<div class="panel promo"><h3>' + (ps.max ? 'PRESTIGE TRACK' : 'NEXT PROMOTION: ' + esc(nr.title)) + '</h3>' +
-      (ps.max ? '' :
-        '<div class="bar"><div class="fill sen" style="width:' + (ps.senPct * 100).toFixed(1) + '%"></div><span>Seniority ' + C.fmtSen(s.seniority) + ' / ' + nr.sen + ' shifts</span></div>' +
-        '<div class="bar"><div class="fill tip" style="width:' + (ps.tipPct * 100).toFixed(1) + '%"></div><span>Net Career Tips ' + $(s.careerTips) + ' / ' + $(nr.tips) + '</span></div>') +
-      '<p class="gate">' + esc(ps.msg) + '</p>' +
-      (ps.max ? '' : '<p class="unl">Unlocks: ' + nr.unlocks.map(esc).join(' · ') + '</p>') +
-      '</div>' +
-      '<div class="panel wallet"><div><small>TIP JAR (spendable)</small><b>' + $(s.wallet) + '</b></div><div><small>SENIORITY</small><b>' + C.fmtSen(s.seniority) + '</b></div><div><small>SHIFTS WORKED</small><b>' + s.shiftsWorked + '</b></div></div>' +
+        ? '<b>✓ SCHEDULED SHIFT · ' + left + ' AVAILABLE</b><span>Full seniority + $50 stipend. You get 2 a day, and unused ones save up (max ' + SA.SCHED_CAP + ').</span>'
+        : '<b>COVER / OVERTIME SHIFT</b><span>Full tips, +0.25 seniority. 2 more scheduled shifts arrive tomorrow.</span>') + '</div>' +
       riftToggle +
       '<button class="punch" data-act="punch">PUNCH IN ▸</button>' +
-      '<div class="nav"><button data-act="shop">🫙 Tip Jar Shop</button><button data-act="career">🎖️ Career Ladder</button><button data-act="howto">📋 How to Play</button><button data-act="settings">⚙️ Settings</button></div>' +
-      dev +
-      '</div></div></div>', 'hub-bg');
+      '<div class="stamp" id="stamp">PUNCHED IN<br><span>' + SA.fmtClock(T.clock[0]) + '</span></div>' +
+      '</section>';
+
+    let promo;
+    if (ps.max) {
+      promo = '<section class="panel promo"><div class="promo-head"><div><small>PRESTIGE TRACK</small><b>Admiral of Ahoy</b></div>' + medal(8, 'sm') + '</div>' +
+        '<div class="meter"><div class="meter-top"><span>Next Prestige Star</span><span>' + C.fmtSen(s.seniority) + ' / ' + ps.senNeed + '</span></div><div class="bar"><div class="fill sen" style="width:' + (ps.senPct * 100).toFixed(1) + '%"></div></div></div>' +
+        '<p class="gate">' + esc(ps.msg) + '</p></section>';
+    } else {
+      const meter = (label, cur, need, pct, ok, cls) => '<div class="meter' + (ok ? ' ok' : '') + '"><div class="meter-top"><span>' + (ok ? '✓ ' : '') + label + '</span><span>' + cur + ' / ' + need + '</span></div>' +
+        '<div class="bar"><div class="fill ' + cls + '" style="width:' + (pct * 100).toFixed(1) + '%"></div></div></div>';
+      promo = '<section class="panel promo">' +
+        '<div class="promo-head"><div><small>NEXT PROMOTION</small><b>' + esc(nr.title) + '</b></div>' + medal(nr.id, 'sm dim') + '</div>' +
+        meter('Seniority', C.fmtSen(s.seniority), nr.sen + ' shifts', ps.senPct, ps.senOk, 'sen') +
+        meter('Career tips', $(s.careerTips), $(nr.tips), ps.tipPct, ps.tipOk, 'tip') +
+        '<p class="gate">' + esc(ps.msg) + '</p>' +
+        '<div class="unlocks"><small>UNLOCKS</small><div class="chips">' + nr.unlocks.map(u => '<span>' + esc(u) + '</span>').join('') + '</div></div>' +
+        '</section>';
+    }
+
+    const nav = '<nav class="nav">' +
+      '<button data-act="shop"><i>🫙</i>Tip Jar Shop</button><button data-act="career"><i>🎖️</i>Career Ladder</button>' +
+      '<button data-act="howto"><i>📋</i>How to Play</button><button data-act="settings"><i>⚙️</i>Settings</button></nav>';
+
+    const hist = s.history.length
+      ? s.history.map(h => {
+        const hd = fmtDate(h.date);
+        return '<div class="hrow"><span class="h-date">' + hd.md + '</span><span class="h-shift">#' + h.n + ' · ' + esc(titleCase(h.type)) + (h.sched ? '' : ' <i>cover</i>') +
+          (h.review === 'pass' ? ' <i class="rv ok">review ✓</i>' : h.review === 'fail' ? ' <i class="rv">review</i>' : '') + '</span>' +
+          '<span class="h-net">' + $(h.net) + '</span><span class="h-stars">' + starStr(h.stars) + '</span></div>';
+      }).join('')
+      : '<p class="empty">No punches yet. Your first shift is waiting.</p>';
+    const history = '<section class="panel history"><h3>RECENT PUNCHES</h3>' + hist + '</section>';
+
+    const dev = SA.dev ? '<div class="dev">DEV: <button data-act="dev-sen">+10 seniority</button><button data-act="dev-tips">+$10,000</button><button data-act="dev-promote">Meet gates</button><button data-act="dev-rank">Rank +1 (force)</button><button data-act="dev-day">Next day</button><button data-act="dev-away">Skip 3 days</button></div>' : '';
+    show(
+      '<div class="screen hub">' +
+      '<header class="brand">' + logo() + '<div class="tagline">STARCOURT MALL · EST. 1985</div></header>' +
+      welcomeCard(C) + badge + timecard + goalsPanel(C) + promo + regularsPanel(C) + nav + history + plaque() + dev +
+      '</div>', 'hub-bg');
   }
 
   // ---------------------------------------------------------------------------
-  function shop() {
+  const uniformImgs = {};
+  function uniformImg(id) {
+    if (!uniformImgs[id]) {
+      try { uniformImgs[id] = SA.Art.personPose(SA.Art.serverLook(id), 'stand', 'happy', 0).cv.toDataURL('image/png'); } catch (e) { uniformImgs[id] = ''; }
+    }
+    return uniformImgs[id];
+  }
+
+  function shop(keepScroll) {
     const s = SA.Career.s;
+    const y0 = keepScroll ? root().scrollTop : 0;
+    const lockTag = r => '<span class="locked">🔒 ' + esc(SA.RANKS[r - 1].title) + '</span>';
+    const buyBtn = (kind, id, cost) => '<button class="buy" data-act="buy" data-kind="' + kind + '" data-id="' + id + '" ' + (s.wallet < cost ? 'disabled' : '') + '>BUY ' + $(cost) + '</button>';
     const card = (kind, it, owned, lockRank, extra) => {
       let btn;
       if (owned) btn = '<span class="owned">✓ OWNED</span>';
-      else if (lockRank && s.rank < lockRank) btn = '<span class="locked">🔒 ' + esc(SA.RANKS[lockRank - 1].title) + '</span>';
-      else btn = '<button class="buy" data-act="buy" data-kind="' + kind + '" data-id="' + it.id + '" ' + (s.wallet < it.cost ? 'disabled' : '') + '>BUY ' + $(it.cost) + '</button>';
-      return '<div class="card ' + (owned ? 'is-owned' : '') + '"><div class="card-top"><b>' + esc(it.name) + '</b>' + (extra || '') + '</div><p>' + esc(it.desc || '') + '</p>' + btn + '</div>';
+      else if (lockRank && s.rank < lockRank) btn = lockTag(lockRank);
+      else btn = buyBtn(kind, it.id, it.cost);
+      return '<div class="card ' + (owned ? 'is-owned' : '') + (lockRank && s.rank < lockRank ? ' is-locked' : '') + '"><div class="card-top"><b>' + esc(it.name) + '</b>' + (extra || '') + '</div><p>' + esc(it.desc || '') + '</p>' + btn + '</div>';
     };
     let body = '';
     if (shopTab === 'gear') {
-      body += '<h3>STARCOURT SUPPLY CATALOG <small>menu licenses add new ingredients to the conveyor and raise order values</small></h3><div class="cards">';
+      body += '<h3>STARCOURT SUPPLY CATALOG <small>menu licenses add new ingredients and raise order values</small></h3><div class="cards">';
       for (const l of SA.LICENSES) body += card('license', Object.assign({ desc: l.cat + ' · ' + l.boost }, l), !!s.licenses[l.id], l.rank, '<span class="tag">' + esc(l.cat) + '</span>');
       body += '</div>';
       for (const tier of [1, 2, 3]) {
         const rk = SA.GEAR_TIER_RANK[tier];
-        body += '<h3>PARLOR GEAR · TIER ' + tier + (tier === 3 ? ' (MASTER)' : '') + ' <small>requires ' + esc(SA.RANKS[rk - 1].title) + '</small></h3><div class="cards">';
+        body += '<h3>PARLOR GEAR · TIER ' + tier + (tier === 3 ? ' (MASTER)' : '') + ' <small>' + esc(SA.RANKS[rk - 1].title) + ' and up</small></h3><div class="cards">';
         for (const g of SA.GEAR.filter(x => x.tier === tier)) body += card('gear', g, !!s.gear[g.id], rk);
         body += '</div>';
       }
-    } else {
+    } else if (shopTab === 'decor') {
       body += '<h3>MALL DECOR <small>cosmetic upgrades that appear in your parlor</small></h3><div class="cards">';
-      for (const d of SA.DECOR) body += card('decor', d, !!s.decor[d.id], 0);
+      for (const d of SA.DECOR) body += card('decor', d, !!s.decor[d.id], d.rank || 1);
       body += '</div>';
+    } else if (shopTab === 'uniforms') {
+      body += '<h3>UNIFORMS <small>what your sailor wears on shift</small></h3><div class="cards">';
+      for (const u of SA.UNIFORMS) {
+        const owned = SA.Career.ownsUniform(u.id);
+        const wearing = s.uniform === u.id;
+        let btn;
+        if (wearing) btn = '<span class="owned">✓ WEARING</span>';
+        else if (owned) btn = '<button class="wear" data-act="wear" data-id="' + u.id + '">WEAR</button>';
+        else if (s.rank < u.rank) btn = lockTag(u.rank);
+        else if (u.earned) btn = lockTag(u.rank);
+        else btn = buyBtn('uniform', u.id, u.cost);
+        const img = uniformImg(u.id);
+        body += '<div class="card uni' + (wearing ? ' is-on' : '') + (s.rank < u.rank ? ' is-locked' : '') + '">' + (img ? '<img src="' + img + '" alt="">' : '') +
+          '<div class="card-top"><b>' + esc(u.name) + '</b></div><p>' + esc(u.desc) + '</p>' + btn + '</div>';
+      }
+      body += '</div>';
+    } else {
+      const have = SA.PIN_LIST.filter(p => s.pins[p.id]).length;
+      body += '<h3>LOCKER PINS <small>' + have + ' of ' + SA.PIN_LIST.length + ' collected · shown on your staff badge</small></h3>';
+      for (const st of SA.PINS) {
+        body += '<h3 class="set">' + esc(st.set) + (s.rank < st.rank ? ' <small>' + esc(SA.RANKS[st.rank - 1].title) + ' and up</small>' : '') + '</h3><div class="cards pins">';
+        for (const p of st.pins) {
+          const owned = !!s.pins[p.id];
+          const btn = owned ? '<span class="owned">✓ IN LOCKER</span>' : s.rank < p.rank ? '<span class="locked">🔒</span>' : buyBtn('pin', p.id, p.cost);
+          body += '<div class="card pin' + (owned ? ' is-owned-pin' : '') + (s.rank < p.rank ? ' is-locked' : '') + '"><div class="pin-face">' + p.icon + '</div><b>' + esc(p.name) + '</b>' + btn + '</div>';
+        }
+        body += '</div>';
+      }
     }
+    const tab = (id, label) => '<button data-act="tab" data-tab="' + id + '" class="' + (shopTab === id ? 'active' : '') + '">' + label + '</button>';
     show(
       '<div class="screen shop">' +
-      '<div class="bar-head"><h2>🫙 TIP JAR SHOP</h2><div class="wallet-pill">Tip Jar: <b>' + $(s.wallet) + '</b></div><button data-act="hub">◂ Back to Timecard</button></div>' +
-      '<div class="tabs"><button data-act="tab" data-tab="gear" class="' + (shopTab === 'gear' ? 'active' : '') + '">Parlor Gear & Supply Catalog</button><button data-act="tab" data-tab="decor" class="' + (shopTab === 'decor' ? 'active' : '') + '">Mall Decor</button></div>' +
+      '<div class="bar-head"><h2>🫙 TIP JAR SHOP</h2><div class="wallet-pill">Tip Jar: <b>' + $(s.wallet) + '</b></div><button data-act="hub">◂ Back</button></div>' +
+      '<div class="tabs">' + tab('gear', 'Supply & Gear') + tab('decor', 'Decor') + tab('uniforms', 'Uniforms') + tab('pins', 'Pins') + '</div>' +
       '<div class="shop-body">' + body + '</div></div>', 'paper-bg');
+    if (y0) root().scrollTop = y0;
   }
 
   // ---------------------------------------------------------------------------
@@ -137,10 +272,10 @@
     show(
       '<div class="screen career">' +
       '<div class="bar-head"><h2>🎖️ CAREER LADDER</h2><button data-act="hub">◂ Back to Timecard</button></div>' +
-      '<p class="lede">Every promotion needs <b>both</b> gates: Seniority (shifts credited) and Net Career Tips banked. Your first 2 shifts each day are Scheduled (+1.0 seniority, +$50 stipend); extra Cover shifts pay full tips but only +0.25 seniority.</p>' +
+      '<p class="lede">Every promotion needs <b>both</b> gates, Seniority (shifts credited) and Net Career Tips banked, and then a <b>Performance Review</b> shift (★★ for Junior, ★★★ after). You get 2 Scheduled shifts a day (+1.0 seniority, +$50 stipend) and unused ones save up to 6; extra Cover shifts pay full tips but only +0.25 seniority. Playtimes assume about 2 shifts a day.</p>' +
       '<div class="stats"><div><small>Career tips</small><b>' + $(s.careerTips) + '</b></div><div><small>Best shift</small><b>' + $(s.bestNet) + '</b></div><div><small>Best combo</small><b>' + s.bestCombo + 'x</b></div><div><small>Orders served</small><b>' + s.totalServed + '</b></div><div><small>Dessert pizzas</small><b>' + s.totalSecret + '</b></div><div><small>Prestige stars</small><b>' + s.prestige + '</b></div></div>' +
       '<h3>Ranks</h3><div class="tbl"><table><tr><th>Rank</th><th>Seniority gate</th><th>Tips gate</th><th>Est. playtime</th><th>Major unlocks</th></tr>' + rankRows + '</table></div>' +
-      '<h3>Starcourt regulars</h3><div class="tbl"><table><tr><th>Customer</th><th>Arrives from</th><th>Party</th><th>Patience</th><th>Behavior</th><th></th></tr>' + custRows + '</table></div>' +
+      '<h3>Customer types</h3><div class="tbl"><table><tr><th>Customer</th><th>Arrives from</th><th>Party</th><th>Patience</th><th>Behavior</th><th></th></tr>' + custRows + '</table></div>' +
       '<h3>Shift rotation</h3><div class="tbl"><table><tr><th>Shift</th><th>Real time</th><th>Mall time</th><th>Notes</th></tr>' + shiftRows + '</table></div>' +
       '</div>', 'paper-bg');
   }
@@ -167,7 +302,18 @@
       '<li>Messed up? <b>Swipe down on the belt</b> or tap <b>TRASH</b> to dump it ($2 waste, combo resets).</li>' +
       '</ol></section>' +
       '<section><h3>🍕 Secret Menu</h3><p>At <b>Senior Cone Artist</b> the brass switch at the right end of the recipe strip unlocks. Flip it and cookie-dough crusts ride the belt: one sauce (chocolate or strawberry purée) plus toppings from the same bins. Dessert pizzas pay $24–36 plus a $5 Secret Stash tip.</p></section>' +
-      '<section><h3>⏱️ The workday</h3><p>Shifts run in waves: Opening Prep, a Lunch/Matinee Rush, an Afternoon Lull with pickier orders, and the Cinema Let-Out Rush. At closing time the gate drops for <b>Last Call</b>. Serve everyone and bus every bowl, then punch out for your paystub.</p>' +
+      '<section><h3>⏱️ The shift</h3><p>Shifts run in waves: Opening Prep, a Lunch/Matinee Rush, an Afternoon Lull with pickier orders, and the Cinema Let-Out Rush. At closing time the gate drops for <b>Last Call</b>. Serve everyone and bus every bowl, then punch out for your paystub.</p></section>' +
+      '<section><h3>📅 Your workday</h3><ol>' +
+      '<li><b>Scheduled shifts:</b> you get 2 a day. They pay full seniority plus a $50 stipend, and unused ones <b>save up (up to 6)</b>, so a weekend away costs nothing. Extra <b>cover shifts</b> pay full tips but only +0.25 seniority.</li>' +
+      '<li><b>Every weekday is different:</b> Two-Scoop Tuesday, Friday Premiere Night, and so on. Check the time card.</li>' +
+      '<li><b>Today\'s special</b> flavor pays double per scoop, and guests order it more. It\'s marked ★ on tickets.</li>' +
+      '<li><b>Daily goals:</b> three small goals a day, each worth a tip bonus.</li>' +
+      '<li><b>Regulars</b> get to know you when you play on back-to-back days. They order "the usual", wait longer and tip 25% more. A break only fades them slowly.</li>' +
+      '<li>Away 2+ days? Your first shift back pays a <b>welcome back bonus</b>.</li>' +
+      '</ol></section>' +
+      '<section><h3>🎖️ Promotions</h3><p>Each rank needs enough <b>seniority</b> and <b>career tips</b>. Then your next shift is a <b>Performance Review</b>: earn ★★ for Junior Scooper and ★★★ for every rank after. ' +
+      'One ★ for working the shift, one for serving 85% of guests, one for clean tables (B or better) plus a 5× combo. Miss it and you simply try again next shift; after 3 tries the bar drops to ★★.</p>' +
+      '<p class="sig">Written for every new hire by your shift leads, <b>Steve &amp; Robin</b>. Ahoy!</p>' +
       (SA.showKeys ? '<p class="keys">Keyboard: <kbd>1-3</kbd> vessel · <kbd>Q-T</kbd> scoops · <kbd>A S</kbd> sauce · <kbd>Z-V</kbd> toppings · <kbd>Space</kbd> trash · <kbd>Tab</kbd> next ticket · <kbd>B</kbd> brass switch · <kbd>Esc</kbd> pause</p>' : '') + '</section>' +
       '</div></div>', 'paper-bg');
   }
@@ -259,30 +405,46 @@
     if (stub.shiftBonus) out.push(line(stub.typeShort + ' x' + stub.shiftMult, '+' + $(stub.shiftBonus, true)));
     if (stub.prestigeBonus) out.push(line('PRESTIGE +' + (stub.prestige * 5) + '%', '+' + $(stub.prestigeBonus, true)));
     if (stub.stipend) out.push(line('CLOCK-IN STIPEND', '+' + $(stub.stipend, true)));
+    if (stub.welcome) out.push(line('WELCOME BACK BONUS', '+' + $(stub.welcome, true)));
+    if (stub.goalBonus) out.push(line('DAILY GOALS x' + stub.goalsHit.length, '+' + $(stub.goalBonus, true)));
     out.push(line('SUPPLY RESTOCK FEE', '-' + $(stub.restock, true)));
     if (stub.trashFee) out.push(line('TRASHED COASTERS x' + stub.trashed, '-' + $(stub.trashFee, true)));
     if (stub.cleanFee) out.push(line('DIRTY TABLE PENALTY', '-' + $(stub.cleanFee, true)));
     out.push('<div class="hr">==================================</div>');
     out.push(line('NET TIPS BANKED', $(stub.net, true), 'total'));
     out.push(line('SHIFT RATING', '★'.repeat(stub.stars) + (stub.criticRave ? ' (CRITIC x2)' : ''), 'stars'));
-    out.push(hr, '<div class="center">THANK YOU · SEE YOU NEXT SHIFT</div>', '<div class="barcode"></div>');
+    out.push(hr, '<div class="center">SHIFT LEADS: STEVE H. · ROBIN B.</div>', '<div class="center">THANK YOU · SEE YOU NEXT SHIFT</div>', '<div class="barcode"></div>');
 
     let promo = '';
     if (res.promoted.length) {
-      promo = res.promoted.map(r => '<div class="promo-card"><div class="pc-title">🎉 PROMOTED! ' + esc(r.title.toUpperCase()) + '</div><div>Unlocked: ' + r.unlocks.map(esc).join(' · ') + '</div>' +
+      promo = res.promoted.map(r => '<div class="promo-card"><div class="pc-title">🎉 PROMOTED! ' + esc(r.title.toUpperCase()) + '</div>' +
+        (res.review ? '<div>Performance review passed with ' + '★'.repeat(res.review.stars) + '.</div>' : '') + '<div>Unlocked: ' + r.unlocks.map(esc).join(' · ') + '</div>' +
         (SA.LICENSES.some(l => l.rank === r.id) ? '<div class="pc-note">New menu licenses are in the Supply Catalog.</div>' : '') + '</div>').join('');
     }
     if (res.stars) promo += '<div class="promo-card"><div class="pc-title">⭐ PRESTIGE STAR EARNED</div><div>Permanent tip multiplier now +' + (s.prestige * 5) + '%</div></div>';
+    if (res.review && !res.review.passed) {
+      const w = stub.why || {}, tips = [];
+      if (w.sat < 0.85) tips.push('serve at least 85% of your guests (you served ' + Math.floor(w.sat * 100) + '%)');
+      if (!(w.clean === 'A' || w.clean === 'B') || w.combo < 5) tips.push('keep tables clean (grade B or better) and hit a 5× combo (you got ' + w.clean + ' and ' + w.combo + '×)');
+      const nextNeed = C.reviewInfo() ? C.reviewInfo().need : res.review.need;
+      promo += '<div class="review-card"><div class="pc-title">📋 REVIEW: NOT YET</div><div>You earned ' + '★'.repeat(res.review.stars) + ' and needed ' + '★'.repeat(res.review.need) + '.' +
+        (tips.length ? ' Next time, ' + tips.join('; ') + '.' : '') + '</div><div class="pc-note">Your next shift is another review' +
+        (nextNeed < res.review.need ? ', and your manager lowered the bar to ' + '★'.repeat(nextNeed) : '') + '. No progress is lost.</div></div>';
+    }
+    if (res.newRegular) promo += '<div class="reg-card"><div class="pc-title">★ NEW REGULAR</div><div><b>' + esc(res.newRegular.name) + '</b> (' + esc(res.newRegular.job) + ') now knows your name and will drop by on your shifts.</div></div>';
+    if (stub.goalsHit && stub.goalsHit.length) promo += '<div class="goal-card"><div class="pc-title">🎯 DAILY GOAL' + (stub.goalsHit.length > 1 ? 'S' : '') + ' DONE</div>' +
+      stub.goalsHit.map(g => '<div>✓ ' + esc(g.text) + ' <b>+' + $(g.reward) + '</b></div>').join('') + '</div>';
     const ps = C.promotionStatus();
     show(
       '<div class="screen stub">' +
       '<div class="printer"><div class="slot"></div><div class="receipt" id="receipt">' + out.map((h, i) => '<div class="rl" style="animation-delay:' + (i * 0.07).toFixed(2) + 's">' + h + '</div>').join('') + '</div></div>' +
       '<div class="stub-side">' + promo +
-      '<div class="panel promo"><h3>' + (ps.max ? 'PRESTIGE TRACK' : 'NEXT: ' + esc(ps.next.title)) + '</h3><p class="gate">' + esc(ps.msg) + '</p>' +
-      (ps.max ? '' : '<div class="bar"><div class="fill sen" style="width:' + (ps.senPct * 100).toFixed(1) + '%"></div><span>Seniority ' + C.fmtSen(s.seniority) + ' / ' + ps.next.sen + '</span></div><div class="bar"><div class="fill tip" style="width:' + (ps.tipPct * 100).toFixed(1) + '%"></div><span>Tips ' + $(s.careerTips) + ' / ' + $(ps.next.tips) + '</span></div>') +
-      '</div>' +
-      '<pre class="scorecard" id="scorecard">' + esc(scorecard(stub)) + '</pre>' +
-      '<div class="row"><button data-act="copy">📋 Copy scorecard</button><button class="punch" data-act="hub">Back to Timecard ▸</button></div>' +
+      '<div class="panel promo"><div class="promo-head"><div><small>' + (ps.max ? 'PRESTIGE TRACK' : 'NEXT PROMOTION') + '</small><b>' + esc(ps.max ? 'Admiral of Ahoy' : ps.next.title) + '</b></div>' + medal(ps.max ? 8 : ps.next.id, 'sm' + (ps.max ? '' : ' dim')) + '</div>' +
+      (ps.max ? '' :
+        '<div class="meter' + (ps.senOk ? ' ok' : '') + '"><div class="meter-top"><span>' + (ps.senOk ? '✓ ' : '') + 'Seniority</span><span>' + C.fmtSen(s.seniority) + ' / ' + ps.next.sen + '</span></div><div class="bar"><div class="fill sen" style="width:' + (ps.senPct * 100).toFixed(1) + '%"></div></div></div>' +
+        '<div class="meter' + (ps.tipOk ? ' ok' : '') + '"><div class="meter-top"><span>' + (ps.tipOk ? '✓ ' : '') + 'Career tips</span><span>' + $(s.careerTips) + ' / ' + $(ps.next.tips) + '</span></div><div class="bar"><div class="fill tip" style="width:' + (ps.tipPct * 100).toFixed(1) + '%"></div></div></div>') +
+      '<p class="gate">' + esc(ps.msg) + '</p></div>' +
+      '<div class="row"><button class="share" data-act="share">📸 Share this shift</button><button class="punch" data-act="hub">Back to Timecard ▸</button></div>' +
       '</div></div>', 'dim');
     const n = out.length;
     for (let i = 0; i < n; i += 3) setTimeout(() => SA.Audio.play('paper'), i * 70);
@@ -298,10 +460,11 @@
       SA.Audio.init();
       const act = el.dataset.act;
       if (act === 'tab') { shopTab = el.dataset.tab; SA.Audio.play('click'); shop(); return; }
+      if (act === 'wear') { if (SA.Career.wear(el.dataset.id)) { SA.Audio.play('buy'); toast('Looking sharp!'); } shop(true); return; }
       if (act === 'buy') {
         if (SA.Career.buy(el.dataset.kind, el.dataset.id)) { SA.Audio.play('buy'); toast('Purchased!'); }
         else SA.Audio.play('full');
-        shop(); return;
+        shop(true); return;
       }
       if (handlers[act]) handlers[act](el);
     });

@@ -34,19 +34,19 @@ window.SA = window.SA || {};
   SA.RANKS = [
     { id: 1, title: 'Scoops Trainee', short: 'Trainee', sen: 0, tips: 0, est: 'Start',
       unlocks: ['2-Booth Parlor + Counter Stool', '3 Core Flavors', '2 Core Toppings'] },
-    { id: 2, title: 'Junior Scooper', short: 'Junior', sen: 12, tips: 2800, est: '~1.5–2 hrs',
+    { id: 2, title: 'Junior Scooper', short: 'Junior', sen: 12, tips: 9500, est: '~6 days',
       unlocks: ['3rd Parlor Booth', 'Mint Chip License', 'Rainbow Sprinkles License', 'Tier 1 Gear'] },
-    { id: 3, title: 'Cone Specialist', short: 'Specialist', sen: 28, tips: 8500, est: '~4–5 hrs',
+    { id: 3, title: 'Cone Specialist', short: 'Specialist', sen: 28, tips: 27000, est: '~2 weeks',
       unlocks: ['Banana Boat Vessel', 'Hot Fudge & Caramel', 'Oreo Crumbles'] },
-    { id: 4, title: 'Senior Cone Artist', short: 'Senior', sen: 50, tips: 20000, est: '~8–10 hrs',
+    { id: 4, title: 'Senior Cone Artist', short: 'Senior', sen: 50, tips: 58000, est: '~3.5 weeks',
       unlocks: ['Secret Menu Brass Switch (Dessert Pizzas)', 'Secret Menu Insiders', 'Tier 2 Gear'] },
-    { id: 5, title: 'Assistant Shift Lead', short: 'Lead', sen: 85, tips: 42000, est: '~15+ hrs',
+    { id: 5, title: 'Assistant Shift Lead', short: 'Lead', sen: 85, tips: 120000, est: '~6 weeks',
       unlocks: ['4-Top Corner Booth', 'Cherries Jubilee License', 'Weekend Mall Madness Shifts', '4-Top Teen Squads'] },
-    { id: 6, title: 'Shift Supervisor', short: 'Supervisor', sen: 130, tips: 80000, est: '~22+ hrs',
+    { id: 6, title: 'Shift Supervisor', short: 'Supervisor', sen: 130, tips: 235000, est: '~9 weeks',
       unlocks: ['After-Hours / Upside-Down Rift Mode', 'Starcourt Food Critic'] },
-    { id: 7, title: 'Starcourt Manager', short: 'Manager', sen: 190, tips: 145000, est: '~32+ hrs',
+    { id: 7, title: 'Starcourt Manager', short: 'Manager', sen: 190, tips: 390000, est: '~3 months',
       unlocks: ['Golden Nautical Uniform', 'Master Tier 3 Gear', 'VIP Catering Orders'] },
-    { id: 8, title: 'Admiral of Ahoy', short: 'Admiral', sen: 250, tips: 250000, est: '~45+ hrs',
+    { id: 8, title: 'Admiral of Ahoy', short: 'Admiral', sen: 250, tips: 620000, est: '~4 months',
       unlocks: ['Prestige Star every 25 shifts (+5% permanent tip multiplier each)'] },
   ];
 
@@ -88,39 +88,123 @@ window.SA = window.SA || {};
 
   // Starcourt Supply Catalog — menu licenses (rank-gated, bought with wallet tips)
   SA.LICENSES = [
-    { id: 'lic_mint', name: 'Mint Chip', cat: 'Scoop', rank: 2, cost: 600, items: ['mint'], boost: '+$4 / scoop' },
-    { id: 'lic_sprinkles', name: 'Rainbow Sprinkles', cat: 'Topping', rank: 2, cost: 450, items: ['sprinkles'], boost: '+$2 / topping' },
-    { id: 'lic_boat', name: 'Banana Boat Dish', cat: 'Vessel', rank: 3, cost: 1200, items: ['boat'], boost: 'Base $16' },
-    { id: 'lic_sauces', name: 'Hot Fudge & Caramel Drizzle', cat: 'Sauce', rank: 3, cost: 900, items: ['fudge', 'caramel'], boost: '+$3 / sauce' },
-    { id: 'lic_oreo', name: 'Oreo Crumbles', cat: 'Topping', rank: 3, cost: 1100, items: ['oreo'], boost: '+$3 / topping' },
-    { id: 'lic_jubilee', name: 'Cherries Jubilee', cat: 'Scoop', rank: 5, cost: 2500, items: ['jubilee'], boost: '+$5 / scoop' },
+    { id: 'lic_mint', name: 'Mint Chip', cat: 'Scoop', rank: 2, cost: 1200, items: ['mint'], boost: '+$4 / scoop' },
+    { id: 'lic_sprinkles', name: 'Rainbow Sprinkles', cat: 'Topping', rank: 2, cost: 900, items: ['sprinkles'], boost: '+$2 / topping' },
+    { id: 'lic_boat', name: 'Banana Boat Dish', cat: 'Vessel', rank: 3, cost: 3000, items: ['boat'], boost: 'Base $16' },
+    { id: 'lic_sauces', name: 'Hot Fudge & Caramel Drizzle', cat: 'Sauce', rank: 3, cost: 2500, items: ['fudge', 'caramel'], boost: '+$3 / sauce' },
+    { id: 'lic_oreo', name: 'Oreo Crumbles', cat: 'Topping', rank: 3, cost: 2500, items: ['oreo'], boost: '+$3 / topping' },
+    { id: 'lic_jubilee', name: 'Cherries Jubilee', cat: 'Scoop', rank: 5, cost: 18000, items: ['jubilee'], boost: '+$5 / scoop' },
   ];
 
   // Parlor gear (functional upgrades, tier-gated by rank)
   SA.GEAR = [
-    { id: 'skates', tier: 1, name: 'Roller Skates', desc: 'Your sailor server moves 25% faster across the floor.', cost: 1500 },
-    { id: 'motor', tier: 1, name: 'Slow-Churn Belt Motor', desc: 'Conveyor belt runs 10% slower. More time per build.', cost: 1800 },
-    { id: 'rail', tier: 1, name: 'Magnetic Ticket Rail', desc: 'Hold 4 active tickets on the rail instead of 3.', cost: 2200 },
-    { id: 'cushions', tier: 2, name: 'Plush Vinyl Cushions', desc: 'Seated guests lose patience 15% slower.', cost: 6500 },
-    { id: 'bell', tier: 2, name: 'Brass Service Bell', desc: '+$2 base on every table delivery.', cost: 7000 },
-    { id: 'tray', tier: 2, name: 'Triple-Decker Tray', desc: 'Carry 3 things at once (a third hand slot).', cost: 8000 },
-    { id: 'scooper', tier: 3, name: 'Chrome Turbo Scooper', desc: '+$1 on every scoop served.', cost: 30000 },
-    { id: 'jukebox', tier: 3, name: 'Neon Jukebox', desc: 'Broken hustle chains restart at 1.2x instead of 1.0x.', cost: 35000 },
-    { id: 'freezer', tier: 3, name: 'Polar Deep-Freeze', desc: 'Your combo survives the first mistake each shift.', cost: 40000 },
+    { id: 'skates', tier: 1, name: 'Roller Skates', desc: 'Your sailor server moves 25% faster across the floor.', cost: 3000 },
+    { id: 'motor', tier: 1, name: 'Slow-Churn Belt Motor', desc: 'Conveyor belt runs 10% slower. More time per build.', cost: 3500 },
+    { id: 'rail', tier: 1, name: 'Magnetic Ticket Rail', desc: 'Hold 4 active tickets on the rail instead of 3.', cost: 4500 },
+    { id: 'cushions', tier: 2, name: 'Plush Vinyl Cushions', desc: 'Seated guests lose patience 15% slower.', cost: 14000 },
+    { id: 'bell', tier: 2, name: 'Brass Service Bell', desc: '+$2 base on every table delivery.', cost: 16000 },
+    { id: 'tray', tier: 2, name: 'Triple-Decker Tray', desc: 'Carry 3 things at once (a third hand slot).', cost: 18000 },
+    { id: 'scooper', tier: 3, name: 'Chrome Turbo Scooper', desc: '+$1 on every scoop served.', cost: 80000 },
+    { id: 'jukebox', tier: 3, name: 'Neon Jukebox', desc: 'Broken hustle chains restart at 1.2x instead of 1.0x.', cost: 95000 },
+    { id: 'freezer', tier: 3, name: 'Polar Deep-Freeze', desc: 'Your combo survives the first mistake each shift.', cost: 110000 },
   ];
 
-  // Cozy 1985 mall decor (cosmetic, drawn into the parlor)
+  // Cozy 1985 mall decor (cosmetic, drawn into the parlor). rank = when it shows up in the shop.
   SA.DECOR = [
-    { id: 'palms', name: 'Potted Palms', desc: 'A pair of breezy palms by the podium and pass.', cost: 300 },
-    { id: 'lifering', name: 'Life Ring & Rope', desc: 'Classic nautical life ring for the back wall.', cost: 450 },
-    { id: 'neon', name: 'Neon "OPEN" Sign', desc: 'Buzzing pink-and-teal neon over the booths.', cost: 700 },
-    { id: 'wheel', name: "Ship's Wheel", desc: 'A varnished helm wheel mounted on the wall.', cost: 900 },
-    { id: 'portholes', name: 'Porthole Windows', desc: 'Brass portholes looking out on a painted sea.', cost: 1200 },
-    { id: 'floor', name: 'Glossy Floor Wax', desc: 'A soft shine and a subtle diner tile pattern on the parlor floor.', cost: 1800 },
-    { id: 'arcade', name: 'Mini Arcade Cabinet', desc: 'A blinking upright cabinet in the corner.', cost: 2400 },
-    { id: 'disco', name: 'Mirror Disco Ball', desc: 'Throws sparkles across the parlor floor.', cost: 3500 },
-    { id: 'aquarium', name: 'Saltwater Aquarium', desc: 'A bubbling tank of tropical fish.', cost: 5000 },
+    { id: 'palms', name: 'Potted Palms', desc: 'A pair of breezy palms by the podium and pass.', cost: 300, rank: 1 },
+    { id: 'lifering', name: 'Life Ring & Rope', desc: 'Classic nautical life ring for the back wall.', cost: 450, rank: 1 },
+    { id: 'neon', name: 'Neon "OPEN" Sign', desc: 'Buzzing pink-and-teal neon over the booths.', cost: 700, rank: 1 },
+    { id: 'wheel', name: "Ship's Wheel", desc: 'A varnished helm wheel mounted on the wall.', cost: 900, rank: 1 },
+    { id: 'portholes', name: 'Porthole Windows', desc: 'Brass portholes looking out on a painted sea.', cost: 1200, rank: 1 },
+    { id: 'floor', name: 'Glossy Floor Wax', desc: 'A soft shine and a subtle diner tile pattern on the parlor floor.', cost: 3000, rank: 2 },
+    { id: 'arcade', name: 'Mini Arcade Cabinet', desc: 'A blinking upright cabinet in the corner.', cost: 4000, rank: 2 },
+    { id: 'disco', name: 'Mirror Disco Ball', desc: 'Throws sparkles across the parlor floor.', cost: 9000, rank: 3 },
+    { id: 'aquarium', name: 'Saltwater Aquarium', desc: 'A bubbling tank of tropical fish.', cost: 17000, rank: 4 },
   ];
+
+  // Server uniforms (cosmetic). Colours: shirt, stripe, collar, tie, cap band, pants.
+  SA.UNIFORMS = [
+    { id: 'classic', name: 'Classic Sailor', desc: 'Crisp whites with a navy collar. The Scoops Ahoy original.', cost: 0, rank: 1,
+      c: { shirt: '#ffffff', stripe: '#cfd9ea', collar: '#1d3557', tie: '#e63946', band: '#1d3557', pants: '#1d3557' } },
+    { id: 'reef', name: 'Reef Teal', desc: 'Teal collar and a coral neckerchief.', cost: 1500, rank: 1,
+      c: { shirt: '#ffffff', stripe: '#c9efe8', collar: '#1f8a7a', tie: '#ff7b39', band: '#1f8a7a', pants: '#1f4f5a' } },
+    { id: 'flamingo', name: 'Flamingo Pink', desc: 'Pink stripes and a sunshine tie. Very Miami.', cost: 9000, rank: 3,
+      c: { shirt: '#fff0f6', stripe: '#ffc2dc', collar: '#e83f8f', tie: '#ffd23f', band: '#e83f8f', pants: '#5a2a4a' } },
+    { id: 'midnight', name: 'Midnight Navy', desc: 'Dress navy with white trim for the evening crowd.', cost: 14000, rank: 4,
+      c: { shirt: '#2a3f6e', stripe: '#34508a', collar: '#f7f3ea', tie: '#ffd23f', band: '#f7f3ea', pants: '#16213d' } },
+    { id: 'neon', name: 'Neon Arcade', desc: 'Black with laser-blue stripes and a lime tie.', cost: 35000, rank: 5,
+      c: { shirt: '#22223a', stripe: '#3cf0ff', collar: '#ff4fa3', tie: '#b5ff3c', band: '#3cf0ff', pants: '#1a1a2e' } },
+    { id: 'afterdark', name: 'After Dark', desc: 'Deep violet for the after-hours shifts.', cost: 60000, rank: 6,
+      c: { shirt: '#3b1f5e', stripe: '#4c2a78', collar: '#b5179e', tie: '#e63946', band: '#7b2cbf', pants: '#1c0f30' } },
+    { id: 'gold', name: 'Golden Nautical', desc: 'Earned, not bought: issued to every Starcourt Manager.', cost: 0, rank: 7, earned: true,
+      c: { shirt: '#ffffff', stripe: '#cfd9ea', collar: '#1d3557', tie: '#ffc845', band: '#ffc845', pants: '#1d3557', gold: true } },
+  ];
+
+  // Locker pins: a collection shown on your staff badge. Bought in sets as you rank up.
+  SA.PINS = [
+    { set: 'Mall Rat', rank: 1, pins: [['bag', '🛍️', 'Shopping Bag', 400], ['ticket', '🎟️', 'Movie Stub', 500], ['token', '🕹️', 'Arcade Token', 650], ['mixtape', '📼', 'Mixtape', 800]] },
+    { set: 'Boardwalk', rank: 3, pins: [['anchor', '⚓', 'Anchor', 2000], ['crab', '🦀', 'Hermit Crab', 2500], ['compass', '🧭', 'Compass', 3000], ['shell', '🐚', 'Seashell', 3500]] },
+    { set: 'Radio Night', rank: 5, pins: [['radio', '📻', 'Boombox Radio', 14000], ['walkman', '🎧', 'Walkman', 17000], ['skate', '🛼', 'Roller Skate', 20000], ['guitar', '🎸', 'Air Guitar', 25000]] },
+    { set: 'After Dark', rank: 6, pins: [['flashlight', '🔦', 'Flashlight', 28000], ['bike', '🚲', 'BMX Bike', 34000], ['waffles', '🧇', 'Frozen Waffles', 40000], ['lights', '💡', 'String Lights', 50000]] },
+    { set: 'Mall Legends', rank: 7, pins: [['carousel', '🎠', 'Carousel Horse', 50000], ['popcorn', '🍿', 'Popcorn Cart', 60000], ['clapper', '🎬', 'Clapperboard', 75000], ['star', '🌟', 'Walk of Fame Star', 90000]] },
+    { set: "Admiral's Cabinet", rank: 8, pins: [['trophy', '🏆', 'Golden Scoop', 75000], ['medal', '🎖️', "Admiral's Medal", 100000], ['map', '🗺️', 'Treasure Map', 125000], ['crown', '👑', 'Sundae Crown', 150000]] },
+  ].map(st => Object.assign(st, { pins: st.pins.map(p => ({ id: p[0], icon: p[1], name: p[2], cost: p[3], rank: st.rank, set: st.set })) }));
+  SA.PIN_LIST = [].concat.apply([], SA.PINS.map(st => st.pins));
+
+  // Scheduled shifts: 2 a day, and unused ones save up (up to SCHED_CAP) for when you come back.
+  SA.SCHED_PER_DAY = 2;
+  SA.SCHED_CAP = 6;
+  SA.WELCOME_BACK = 150; // bonus on the first shift after 2+ days away
+
+  // Every weekday has its own flavour. Effects are mild; none changes the pay rates.
+  // custMul: customer weight multipliers. vessel: vessel weight multipliers. scoops / tops: order-size weights.
+  SA.WEEKDAYS = [
+    { name: 'Family Sunday', blurb: 'Families pack the mall: bigger groups and more kids.', group: 0.15, custMul: { kid: 2 } },
+    { name: 'Mellow Monday', blurb: 'A slow start to the week. Guests are extra patient.', decay: 0.88, spawn: 1.08 },
+    { name: 'Two-Scoop Tuesday', blurb: 'Everybody wants a double today.', scoops: [[1, 22], [2, 60], [3, 18]] },
+    { name: 'Sundae Wednesday', blurb: 'Toppings galore: more whip, cherries and extras.', tops: [[0, 8], [1, 42], [2, 50]] },
+    { name: 'Cone Day Thursday', blurb: 'The waffle iron is hot. Cones fly off the counter.', vessel: { cone: 2.5 } },
+    { name: 'Friday Premiere Night', blurb: 'A blockbuster premiere lets out tonight: more movie dates and a huge final rush.', custMul: { couple: 3 }, finalRush: 0.8 },
+    { name: 'Saturday Crowds', blurb: 'Peak mall traffic. Groups everywhere, all day.', group: 0.12, spawn: 0.93 },
+  ];
+
+  // Regulars: they get to know you when you play on back-to-back days. Each always orders
+  // "the usual" (starter ingredients only, so it is always on the menu), waits a little longer
+  // and tips 25% more. Missing days only fades them slowly.
+  SA.REGULARS = [
+    { id: 'marge', name: 'Marge', job: 'mall walker', usual: { vessel: 'cup', scoops: ['strawberry'], toppings: ['whip'] },
+      look: { skin: '#f5d0b0', skinShade: '#e3b896', hair: '#d9d9d9', hairStyle: 2, shirt: '#b5179e', pants: '#6c757d' } },
+    { id: 'dale', name: 'Dale', job: 'night security', usual: { vessel: 'cone', scoops: ['chocolate', 'chocolate'], toppings: [] },
+      look: { skin: '#8d5a3b', skinShade: '#774a2f', hair: '#2b1d12', hairStyle: 5, shirt: '#3d5a80', collar: '#ffc845', pants: '#1d2b53', acc: 'guardcap' } },
+    { id: 'rita', name: 'Rita', job: 'record store', usual: { vessel: 'cone', scoops: ['butterscotch', 'strawberry'], toppings: ['cherry'] },
+      look: { skin: '#e8b48a', skinShade: '#d39d72', hair: '#8b2c1c', hairStyle: 4, shirt: '#1a1a2e', stripe: '#ff4fa3', pants: '#2b2d42', acc: 'walkman' } },
+    { id: 'gus', name: 'Gus', job: 'cinema projectionist', usual: { vessel: 'cup', scoops: ['chocolate', 'butterscotch'], toppings: ['whip', 'cherry'] },
+      look: { skin: '#ffe0c4', skinShade: '#efc9a8', hair: '#5a3a1e', hairStyle: 0, shirt: '#6d2e46', pants: '#2b2d42' } },
+    { id: 'lou', name: 'Lou', job: 'shoe store', usual: { vessel: 'cone', scoops: ['butterscotch'], toppings: ['whip'] },
+      look: { skin: '#c68a5e', skinShade: '#ad744b', hair: '#111111', hairStyle: 3, shirt: '#2a9d8f', pants: '#3a4a6b' } },
+    { id: 'ida', name: 'Ida', job: 'perfume counter', usual: { vessel: 'cup', scoops: ['strawberry', 'strawberry'], toppings: ['cherry'] },
+      look: { skin: '#f5d0b0', skinShade: '#e3b896', hair: '#e8d27a', hairStyle: 1, shirt: '#ffafcc', pants: '#5c4033', acc: 'bag', bagCol: '#ffffff' } },
+    { id: 'vince', name: 'Vince', job: 'arcade manager', usual: { vessel: 'cone', scoops: ['chocolate', 'strawberry', 'butterscotch'], toppings: ['whip'] },
+      look: { skin: '#5e3a24', skinShade: '#4d2f1c', hair: '#111111', hairStyle: 5, shirt: '#ff7b39', pants: '#1d3557', acc: 'cap', capCol: '#1d3557' } },
+  ];
+  SA.REGULARS_MAX = SA.REGULARS.length;
+
+  // Daily goals: three a day, picked from these by the date. Progress carries across the day's shifts.
+  // max goals count the best single shift; the rest add up.
+  SA.GOAL_REWARD = [100, 150, 200, 250, 400, 400, 600, 600]; // by rank
+  SA.GOAL_KINDS = {
+    served: { max: false, text: t => 'Serve ' + t + ' orders' },
+    vessel: { max: false, text: (t, p) => 'Serve ' + t + ' desserts in a ' + SA.ING[p].name.replace('Scoops ', '').replace(' Dish', '') },
+    flavor: { max: false, text: (t, p) => 'Serve ' + t + ' scoops of ' + SA.ING[p].name.replace('USS ', '').replace('Classic ', '') },
+    topping: { max: false, text: (t, p) => 'Top ' + t + ' desserts with ' + SA.ING[p].name.replace('Maraschino ', '') },
+    sauce: { max: false, text: t => 'Drizzle sauce on ' + t + ' desserts' },
+    match: { max: false, text: t => 'Make ' + t + ' table matches' },
+    gold: { max: false, text: t => 'Earn ' + t + ' gold service tips' },
+    pizza: { max: false, text: t => 'Serve ' + t + ' dessert pizzas' },
+    combo: { max: true, text: t => 'Reach a ' + t + '× combo in one shift' },
+    chain: { max: true, text: t => 'Hit a ' + t + '-in-a-row hustle chain' },
+    perfect: { max: true, text: () => 'Finish a shift with zero walkouts' },
+  };
 
   // ---------------------------------------------------------------------------
   // Floor layout, in floor-local units (0,0 = top-left of the parlor floor, 360 x 300).

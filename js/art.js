@@ -489,7 +489,7 @@
       shape(g, '#ff7b39', p => p.roundRect(x + r - 1, y - 2, 4, 6.5, 2), { cel: false, lw: 1 });
     }
     if (L.sailor) {
-      const band = L.gold ? '#ffc845' : '#1d3557';
+      const band = L.uni ? L.uni.band : L.gold ? '#ffc845' : '#1d3557';
       shape(g, '#ffffff', p => { p.moveTo(x - 10.5, y - 7); p.bezierCurveTo(x - 11, y - 18, x + 11, y - 18, x + 10.5, y - 7); p.closePath(); }, { sx: 1, sy: 1.5 });
       shape(g, band, p => p.roundRect(x - 11, y - 9, 22, 4, 2), { cel: false, lw: 1 });
     }
@@ -503,14 +503,14 @@
     shape(g, L.shirt, path, { sx: 3, sy: 0 });
     g.save(); g.beginPath(); path(g); g.clip();
     if (L.stripe) { g.fillStyle = L.stripe; for (let k = top + 8; k < bottom; k += 6) g.fillRect(x - hw - 3, k, hw * 2 + 6, 2.4); }
-    if (L.sailor) { g.fillStyle = '#cfd9ea'; for (let k = top + 11; k < bottom; k += 4.5) g.fillRect(x - hw - 3, k, hw * 2 + 6, 1.6); }
+    if (L.sailor) { g.fillStyle = L.uni ? L.uni.stripe : '#cfd9ea'; for (let k = top + 11; k < bottom; k += 4.5) g.fillRect(x - hw - 3, k, hw * 2 + 6, 1.6); }
     if (L.sleeve) { g.fillStyle = L.sleeve; g.fillRect(x - hw - 4, top, 6, bottom - top); g.fillRect(x + hw - 2, top, 6, bottom - top); }
     g.restore();
     g.beginPath(); path(g); g.lineWidth = LW; g.strokeStyle = OL; g.stroke();
     if (L.sailor) {
-      shape(g, '#1d3557', p => { p.moveTo(x - 9, top + 0.8); p.lineTo(x, top + 12); p.lineTo(x + 9, top + 0.8); p.closePath(); }, { cel: false, lw: 1 });
+      shape(g, L.uni ? L.uni.collar : '#1d3557', p => { p.moveTo(x - 9, top + 0.8); p.lineTo(x, top + 12); p.lineTo(x + 9, top + 0.8); p.closePath(); }, { cel: false, lw: 1 });
       if (L.gold) { g.strokeStyle = '#ffc845'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(x - 7, top + 2); g.lineTo(x, top + 10); g.lineTo(x + 7, top + 2); g.stroke(); }
-      shape(g, L.gold ? '#ffc845' : '#e63946', p => { p.moveTo(x - 4, top + 10); p.lineTo(x + 4, top + 10); p.lineTo(x, top + 17); p.closePath(); }, { cel: false, lw: 1 });
+      shape(g, L.uni ? L.uni.tie : L.gold ? '#ffc845' : '#e63946', p => { p.moveTo(x - 4, top + 10); p.lineTo(x + 4, top + 10); p.lineTo(x, top + 17); p.closePath(); }, { cel: false, lw: 1 });
     } else if (L.collar) {
       shape(g, L.collar, p => { p.moveTo(x - 6, top + 0.5); p.lineTo(x, top + 6); p.lineTo(x + 6, top + 0.5); p.lineTo(x + 3, top + 0.5); p.lineTo(x, top + 3); p.lineTo(x - 3, top + 0.5); p.closePath(); }, { cel: false, lw: 0.9 });
       if (L.acc === 'guardcap') shape(g, '#ffc845', p => p.arc(x - 6, top + 9, 2, 0, Math.PI * 2), { cel: false, lw: 0.8 });
@@ -592,9 +592,16 @@
   }
 
   const SERVER_LOOK = { skin: '#f6d2b5', skinShade: '#dfae8e', hair: '#3b2412', hairStyle: 0, shirt: '#ffffff', pants: '#1d3557', shoe: '#2b2d42', sailor: true, _id: -1 };
-  const SERVER_GOLD = Object.assign({}, SERVER_LOOK, { gold: true, _id: -2 });
-  function drawServer(c, x, y, t, walking, hands, gold) {
-    const L = gold ? SERVER_GOLD : SERVER_LOOK;
+  // one cached look per uniform (SA.UNIFORMS); 'gold' trims the collar in gold
+  const SERVER_LOOKS = {};
+  function serverLook(id) {
+    const u = (SA.UNIFORMS || []).find(v => v.id === id) || (SA.UNIFORMS || [])[0];
+    if (!u) return SERVER_LOOK;
+    if (!SERVER_LOOKS[u.id]) SERVER_LOOKS[u.id] = Object.assign({}, SERVER_LOOK, { shirt: u.c.shirt, pants: u.c.pants, uni: u.c, gold: !!u.c.gold, _id: 0 });
+    return SERVER_LOOKS[u.id];
+  }
+  function drawServer(c, x, y, t, walking, hands, uniform) {
+    const L = serverLook(uniform === true ? 'gold' : uniform || 'classic');
     const ph = walking ? Math.floor(t * 6) % 2 : 0;
     const key = walking && ph ? 'server.walk' : 'server.stand';
     if (!slot(c, key, x, y - (walking && ph ? 1 : 0))) {
@@ -925,7 +932,7 @@
     P, FONT, lt, dk, mix, shape, shine, text, measure, rr, setScale, get px() { return PX; },
     SLOTS, loadSlots, slot, hasSlot,
     buildSprite, drawBuild, iconSprite, coasterSprite, recipeKey,
-    drawPerson, drawServer, personPose,
+    drawPerson, drawServer, serverLook, personPose,
     boothBack, boothFront, tableTop, seatX, tableSpot, drawHandsOnTable, drawDirty,
     drawHearts, drawBubble, drawStatic, floorBG, kitchenBG, blit, sprite,
     clearCaches() { cache.clear(); bgCache.clear(); },

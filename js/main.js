@@ -80,7 +80,7 @@
       A.blit(ctx, A.coasterSprite(), x, KT + KK.beltY);
       if (i % 2 === 0) A.drawBuild(ctx, DEMO[(i / 2) % 3], x, KT + KK.beltY + 2, 1);
     }
-    A.drawServer(ctx, 200 + Math.sin(T * 0.7) * 90, F + 250, T, true, [null, null], SA.Career.s.rank >= 7);
+    A.drawServer(ctx, 200 + Math.sin(T * 0.7) * 90, F + 250, T, true, [null, null], SA.Career.s.uniform);
   }
 
   // ---------------------------------------------------------------------------
@@ -106,6 +106,7 @@
   // ---------------------------------------------------------------------------
   function goHub() {
     shift = null; state = 'hub'; paused = false;
+    if (SA.ShareCard) SA.ShareCard.close();
     SA.Audio.startMusic('menu');
     SA.UI.hub();
   }
@@ -133,11 +134,14 @@
     if (!shift) return;
     SA.Audio.play('punch');
     const stub = shift.paystub();
+    const c0 = SA.Career.s;
+    const prev = { bestNet: c0.bestNet, bestCombo: c0.bestCombo, worked: c0.shiftsWorked }; // for the share card's highlights
     const res = SA.Career.commitShift(stub);
+    res.prev = prev;
+    _lastRes = res;
     state = 'paystub';
     SA.UI.paystub(stub, res);
     if (res.promoted.length || res.stars) setTimeout(() => SA.Audio.play('promote'), 900);
-    SA.UI.copyText(SA.UI.scorecard(stub)).then(ok => { if (ok) SA.UI.toast('Scorecard copied to clipboard'); });
     SA.Audio.startMusic('menu');
   }
 
@@ -159,6 +163,7 @@
     abandon: () => { if (confirm('Walk off this shift? You will get no pay and no seniority credit.')) goHub(); },
     punchout: punchOut,
     copy: () => SA.UI.copyText(SA.UI.scorecard(lastStub())).then(ok => SA.UI.toast(ok ? 'Scorecard copied!' : 'Copy failed: select the text instead')),
+    share: () => { SA.Audio.play('click'); if (lastStub()) SA.ShareCard.open(lastStub(), _lastRes || { promoted: [], stars: 0 }); },
     rift: (el) => { SA.Career.s.riftMode = el.checked; SA.Career.save(); SA.UI.hub(); },
     'opt-music': (el) => { SA.Career.s.settings.music = el.checked; SA.Career.save(); applySettings(); },
     'opt-sfx': (el) => { SA.Career.s.settings.sfx = el.checked; SA.Career.save(); applySettings(); },
@@ -166,11 +171,21 @@
     reset: () => { if (confirm('Reset your whole Scoops Ahoy career? This cannot be undone.')) { SA.Career.reset(); applySettings(); goHub(); } },
     'dev-sen': () => { SA.Career.s.seniority += 10; SA.Career.s.shiftsWorked += 10; SA.Career.save(); SA.UI.hub(); },
     'dev-tips': () => { SA.Career.s.careerTips += 10000; SA.Career.s.wallet += 10000; SA.Career.save(); SA.UI.hub(); },
-    'dev-promote': () => { const r = SA.Career.checkPromotions(); SA.Career.save(); SA.UI.hub(); if (r.promoted.length) SA.UI.toast('Promoted to ' + r.promoted[r.promoted.length - 1].title); },
-    'dev-rank': () => { const s = SA.Career.s; if (s.rank < 8) { const r = SA.RANKS[s.rank]; s.rank = r.id; s.seniority = Math.max(s.seniority, r.sen); s.shiftsWorked = Math.max(s.shiftsWorked, r.sen); s.careerTips = Math.max(s.careerTips, r.tips); } SA.Career.save(); SA.UI.hub(); },
+    'dev-promote': () => { const s = SA.Career.s, r = SA.Career.nextRank(); if (r) { s.seniority = Math.max(s.seniority, r.sen); s.shiftsWorked = Math.max(s.shiftsWorked, r.sen); s.careerTips = Math.max(s.careerTips, r.tips); } SA.Career.save(); SA.UI.hub(); },
+    'dev-rank': () => { const s = SA.Career.s; if (s.rank < 8) { const r = SA.RANKS[s.rank]; SA.Career.setRank(r.id); s.seniority = Math.max(s.seniority, r.sen); s.shiftsWorked = Math.max(s.shiftsWorked, r.sen); s.careerTips = Math.max(s.careerTips, r.tips); } SA.Career.save(); SA.UI.hub(); },
+    'dev-day': () => { devShiftDays(1); SA.UI.hub(); },
+    'dev-away': () => { devShiftDays(3); SA.UI.hub(); },
   });
 
-  let _lastStub = null;
+  let _lastStub = null, _lastRes = null;
+  // dev: pretend n days have passed (moves every saved date back)
+  function devShiftDays(n) {
+    const s = SA.Career.s;
+    const back = d => { if (!d) return d; const p = d.split('-').map(Number); const t = new Date(p[0], p[1] - 1, p[2] - n); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+    s.sched.date = back(s.sched.date); s.regs.last = back(s.regs.last); s.lastPlayed = back(s.lastPlayed); s.day.date = back(s.day.date);
+    if (s.daily) s.daily.date = back(s.daily.date);
+    SA.Career.refresh(); SA.Career.save();
+  }
   const origPaystub = SA.UI.paystub;
   SA.UI.paystub = function (stub, res) { _lastStub = stub; origPaystub(stub, res); };
   function lastStub() { return _lastStub; }
