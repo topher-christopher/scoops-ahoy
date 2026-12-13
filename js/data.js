@@ -35,17 +35,17 @@ window.SA = window.SA || {};
     { id: 1, title: 'Scoops Trainee', short: 'Trainee', sen: 0, tips: 0, est: 'Start',
       unlocks: ['2-Booth Parlor + Counter Stool', '3 Core Flavors', '2 Core Toppings'] },
     { id: 2, title: 'Junior Scooper', short: 'Junior', sen: 12, tips: 9500, est: '~6 days',
-      unlocks: ['3rd Parlor Booth', 'Mint Chip License', 'Rainbow Sprinkles License', 'Tier 1 Gear'] },
+      unlocks: ['3rd Parlor Booth', 'Chrome Soda Fountain (floats)', 'Host Podium', 'Mint Chip License', 'Rainbow Sprinkles License', 'Tier 1 Gear'] },
     { id: 3, title: 'Cone Specialist', short: 'Specialist', sen: 28, tips: 27000, est: '~2 weeks',
-      unlocks: ['Banana Boat Vessel', 'Hot Fudge & Caramel', 'Oreo Crumbles'] },
+      unlocks: ['Palace Arcade Snack Kiosk (new location)', 'Banana Boat Vessel', 'Hot Fudge & Caramel', 'Oreo Crumbles'] },
     { id: 4, title: 'Senior Cone Artist', short: 'Senior', sen: 50, tips: 58000, est: '~3.5 weeks',
-      unlocks: ['Secret Menu Brass Switch (Dessert Pizzas)', 'Secret Menu Insiders', 'Tier 2 Gear'] },
+      unlocks: ['Secret Menu Brass Switch (Dessert Pizzas)', 'Sweet Cream Malt Tap', 'Secret Menu Insiders', 'Tier 2 Gear'] },
     { id: 5, title: 'Assistant Shift Lead', short: 'Lead', sen: 85, tips: 120000, est: '~6 weeks',
-      unlocks: ['4-Top Corner Booth', 'Cherries Jubilee License', 'Weekend Mall Madness Shifts', '4-Top Teen Squads'] },
+      unlocks: ['Food Court Atrium (new location)', '4-Top Corner Booth', 'Cherries Jubilee License', 'Weekend Mall Madness Shifts', '4-Top Teen Squads'] },
     { id: 6, title: 'Shift Supervisor', short: 'Supervisor', sen: 130, tips: 235000, est: '~9 weeks',
-      unlocks: ['After-Hours / Upside-Down Rift Mode', 'Starcourt Food Critic'] },
+      unlocks: ['After-Hours / Upside-Down Rift Mode', 'Telekinetic Assist (Rift)', 'Starcourt Food Critic'] },
     { id: 7, title: 'Starcourt Manager', short: 'Manager', sen: 190, tips: 390000, est: '~3 months',
-      unlocks: ['Golden Nautical Uniform', 'Master Tier 3 Gear', 'VIP Catering Orders'] },
+      unlocks: ['Golden Admiral Dress Whites', 'Master Tier 3 Gear', 'VIP Catering Orders'] },
     { id: 8, title: 'Admiral of Ahoy', short: 'Admiral', sen: 250, tips: 620000, est: '~4 months',
       unlocks: ['Prestige Star every 25 shifts (+5% permanent tip multiplier each)'] },
   ];
@@ -76,6 +76,11 @@ window.SA = window.SA || {};
 
     chocsauce: { cat: 'pizzasauce', name: 'Chocolate Sauce', short: 'CHOC SC', col: '#4a2210', light: '#7d401d' },
     strawpuree: { cat: 'pizzasauce', name: 'Strawberry Puree', short: 'STRW PR', col: '#e0365e', light: '#ff7d98' },
+
+    // Chrome soda fountain taps (Junior Scooper; the malt tap opens at Senior Cone Artist)
+    rootbeer: { cat: 'soda', name: 'Root Beer', short: 'R.BEER', col: '#6b3418', light: '#a3622f', foam: '#f3e2c4', rank: 2 },
+    cola: { cat: 'soda', name: 'Cherry Cola', short: 'COLA', col: '#8c1d33', light: '#c94a62', foam: '#ffdbe2', rank: 2 },
+    malt: { cat: 'soda', name: 'Sweet Cream Malt', short: 'MALT', col: '#ead6ac', light: '#fff3da', foam: '#fffdf6', rank: 4, malt: true },
   };
 
   SA.ORDER = {
@@ -84,6 +89,84 @@ window.SA = window.SA || {};
     sauce: ['fudge', 'caramel'],
     topping: ['whip', 'cherry', 'sprinkles', 'oreo'],
     pizzasauce: ['chocsauce', 'strawpuree'],
+    soda: ['rootbeer', 'cola', 'malt'],
+  };
+
+  // The chrome soda fountain. Guests ask for a float with their order (more often with a big
+  // 3-scoop, banana-boat, pizza or 4-top order) or when they get impatient waiting for food.
+  // Handing it over restores hearts and adds a soda-jerk tip.
+  SA.FOUNTAIN = {
+    rank: 2, tip: 5, maltTip: 7, hearts: 2, maltHearts: 2.5,
+    pour: 0.6,          // seconds of fizz after the last ingredient
+    carbCool: 6,        // Auto-Carbonator: seconds to pre-pour the next soda
+    bigChance: 0.5, smallChance: 0.16, rescueChance: 0.35, spill: 1,
+  };
+
+  // Front-of-house equipment bought in the shop (stored with the gear). needs = bought first.
+  SA.EQUIP = [
+    { id: 'rope', group: 'podium', rank: 2, cost: 3500, name: 'Podium Bell & Velvet Rope', desc: 'A brass host podium and a velvet rope line. Waiting guests lose patience 25% slower.' },
+    { id: 'samples', group: 'podium', rank: 3, cost: 9000, needs: 'rope', name: 'Waffle-Cone Sample Tray', desc: 'Once per rush wave, tap SAMPLES at the podium to refill every waiting guest\'s hearts.' },
+    { id: 'spouts', group: 'fountain', rank: 3, cost: 6000, name: 'Twin Chrome Spouts', desc: 'The float tray on the counter holds 2 finished drinks instead of 1.' },
+    { id: 'carbonator', group: 'fountain', rank: 4, cost: 12000, name: 'Auto-Carbonator', desc: 'Pre-pours the next soda on a short cooldown, so a float needs just one scoop tap.' },
+  ];
+
+  // Parlor renovation chapters: bought in order, each changes how the parlor looks, adds a perk
+  // (perks work at every location) and pins a Starcourt Courier postcard to the breakroom corkboard.
+  SA.RENOS = [
+    { id: 'tile', ch: 1, rank: 2, cost: 5000, name: 'Checkerboard Tile & Brass Trim',
+      look: 'Worn linoleum becomes soft nautical tile, and the counter gets a brass edge.', perk: 'No more dirty-table penalty on your paystub.',
+      card: { head: 'Scoops Ahoy Gets a Shine', body: 'New tile and polished brass for the food court\'s sweetest stop. Mall walkers say the floor is "almost too nice to walk on."' } },
+    { id: 'vinyl', ch: 2, rank: 3, cost: 7000, needs: 'tile', name: 'Retro Nautical Booths: Vinyl',
+      look: 'Fresh glossy vinyl and white piping on every booth.', perk: 'Guests in booths lose patience 10% slower.',
+      card: { head: 'Premiere Night Packs the Booths', body: 'The summer\'s time-travel blockbuster sells out at Starcourt Cinema, and the couples pour into Scoops Ahoy\'s freshly upholstered booths.' } },
+    { id: 'velvet', ch: 2, step: 2, rank: 4, cost: 15000, needs: 'vinyl', name: 'Retro Nautical Booths: Plush Velvet',
+      look: 'Deep tufted velvet with brass buttons.', perk: 'Guests in booths lose patience 20% slower (replaces vinyl\'s 10%).',
+      card: { head: 'Plush Velvet Sets Sail', body: '"Like sitting on a cloud with sprinkles on top," says one shopper who stayed for a second sundae.' } },
+    { id: 'marquee', ch: 3, rank: 5, cost: 20000, needs: 'vinyl', name: 'Neon Starcourt Anchor & Menu Marquee',
+      look: 'A glowing neon anchor and menu marquee light up the back wall.', perk: '+$4 tip on every Secret Menu dessert pizza.',
+      card: { head: 'Neon Anchor Lights Up Level 1', body: 'You can see the new marquee from the cinema doors. Whispered Secret Menu orders are up all week.' } },
+    { id: 'juke', ch: 4, rank: 5, cost: 26000, needs: 'marquee', name: '1985 Corner Jukebox',
+      look: 'A bubbling jukebox in the corner, spinning synth-pop all shift.', perk: 'Every guest on the floor loses patience 12% slower.',
+      card: { head: 'Jukebox Arrives: Synth-Pop on Tap', body: 'Twenty songs, a quarter a play. The whole line hums along while they wait.' } },
+    { id: 'cabinet', ch: 5, rank: 6, cost: 48000, needs: 'juke', name: 'Palace Arcade Mini-Cabinet',
+      look: 'A playable arcade cabinet by the line, high-score table and all.', perk: 'Waiting guests are entertained: their hearts never drop in line.',
+      card: { head: 'Palace Arcade Opens a Satellite Cabinet', body: 'Waiting for a booth has never been this much fun. The high-score table filled up with initials by lunch.' } },
+    { id: 'lights', ch: 6, rank: 6, cost: 55000, needs: 'cabinet', name: 'String Lights, Alphabet Wall & Polaroid Wall',
+      look: 'Warm string lights, a hand-painted alphabet, and polaroids of your VIP Regulars.', perk: 'Hustle chains get a 1.5 s grace window. VIP Regular polaroids go up on the wall.',
+      card: { head: 'A Wall of Starcourt Regulars', body: 'Cozy golden lights and polaroids of the mall\'s favorite faces. Nobody can explain the alphabet painted under the bulbs, but everybody loves it.' } },
+  ];
+
+  // Clock-in locations (picked on the time card). Rift shifts always run in the main parlor.
+  SA.ZONES = [
+    { id: 'parlor', name: 'Main Starcourt Parlor', short: 'Parlor', rank: 1, icon: '⚓',
+      blurb: 'The classic nautical storefront. Balanced pacing.' },
+    { id: 'arcade', name: 'Palace Arcade Snack Kiosk', short: 'Arcade', rank: 3, icon: '🕹️',
+      blurb: 'A neon stand outside the arcade: quick orders, waves of impatient Arcade Kids, and +15% on gold-service speed tips.',
+      custMul: { kid: 3 }, speedTip: 0.15, eat: 0.7, read: 0.75, decay: 1.1, scoops: [[1, 55], [2, 35], [3, 10]],
+      colors: { A: '#d9439a', B: '#2aa9cc', C: '#8a5ae0', D: '#ec9a32', S: '#3fbf7f' } },
+    { id: 'atrium', name: 'Starcourt Food Court Atrium', short: 'Atrium', rank: 5, icon: '🌴',
+      blurb: 'The open atrium: two 4-top corner booths, and cinema let-outs that bring several tables in at once.',
+      custMul: { couple: 1.5, teens: 1.25 }, burst: 3, booths: { B: { cap: 4, kind: 'corner' } },
+      colors: { A: '#e0805a', B: '#3a9f86', C: '#d9a93e', D: '#5a8bd0', S: '#b874c6' } },
+  ];
+
+  // Loyalty punch cards: every crowd type levels up as you serve it, across all your shifts.
+  // curve = share of the card filled at each level; size = parties served to fill the card.
+  SA.LOYALTY = {
+    curve: [0, 0.03, 0.07, 0.13, 0.2, 0.3, 0.42, 0.56, 0.75, 1],
+    // sized so +15% tips arrives around Junior Scooper for shoppers, and the first VIP Regulars
+    // turn up around Shift Supervisor, when the Polaroid Wall renovation opens
+    size: { shopper: 1500, kid: 850, couple: 520, insider: 480, security: 300, teens: 400, critic: 40 },
+    heartLv: 2, tipLv: 4, tipBoost: 0.15, favLv: 6, favBonus: 6, favChance: 0.3, vipLv: 10, windfall: 5000,
+    fav: {
+      shopper: { name: 'Food Court Classic', r: { kind: 'icecream', vessel: 'cone', scoops: ['butterscotch', 'chocolate'], sauce: null, toppings: ['whip', 'cherry'] } },
+      kid: { name: 'Galaga Triple-Berry Float', r: { kind: 'drink', soda: 'cola', scoop: 'strawberry' } },
+      couple: { name: 'Split-Screen Banana Boat', r: { kind: 'icecream', vessel: 'boat', scoops: ['chocolate', 'strawberry', 'butterscotch'], sauce: null, toppings: ['whip', 'cherry'] } },
+      insider: { name: 'Starcourt Midnight Oreo Dessert Pizza', r: { kind: 'pizza', sauce: 'chocsauce', toppings: ['oreo', 'whip'] } },
+      security: { name: 'Night-Watch Double Espresso Malt', r: { kind: 'drink', soda: 'malt', scoop: 'chocolate' } },
+      teens: { name: 'Sleepover Sundae Stack', r: { kind: 'icecream', vessel: 'cup', scoops: ['strawberry', 'chocolate', 'mint'], sauce: null, toppings: ['sprinkles', 'whip'] } },
+      critic: { name: 'Critic\'s Jubilee Coupe', r: { kind: 'icecream', vessel: 'cup', scoops: ['jubilee', 'chocolate'], sauce: 'fudge', toppings: ['cherry'] } },
+    },
   };
 
   // Starcourt Supply Catalog — menu licenses (rank-gated, bought with wallet tips)
@@ -105,7 +188,7 @@ window.SA = window.SA || {};
     { id: 'bell', tier: 2, name: 'Brass Service Bell', desc: '+$2 base on every table delivery.', cost: 16000 },
     { id: 'tray', tier: 2, name: 'Triple-Decker Tray', desc: 'Carry 3 things at once (a third hand slot).', cost: 18000 },
     { id: 'scooper', tier: 3, name: 'Chrome Turbo Scooper', desc: '+$1 on every scoop served.', cost: 80000 },
-    { id: 'jukebox', tier: 3, name: 'Neon Jukebox', desc: 'Broken hustle chains restart at 1.2x instead of 1.0x.', cost: 95000 },
+    { id: 'jukebox', tier: 3, name: 'Neon Hi-Fi Speakers', desc: 'Broken hustle chains restart at 1.2x instead of 1.0x.', cost: 95000 },
     { id: 'freezer', tier: 3, name: 'Polar Deep-Freeze', desc: 'Your combo survives the first mistake each shift.', cost: 110000 },
   ];
 
@@ -117,15 +200,30 @@ window.SA = window.SA || {};
     { id: 'wheel', name: "Ship's Wheel", desc: 'A varnished helm wheel mounted on the wall.', cost: 900, rank: 1 },
     { id: 'portholes', name: 'Porthole Windows', desc: 'Brass portholes looking out on a painted sea.', cost: 1200, rank: 1 },
     { id: 'floor', name: 'Glossy Floor Wax', desc: 'A soft shine and a subtle diner tile pattern on the parlor floor.', cost: 3000, rank: 2 },
-    { id: 'arcade', name: 'Mini Arcade Cabinet', desc: 'A blinking upright cabinet in the corner.', cost: 4000, rank: 2 },
     { id: 'disco', name: 'Mirror Disco Ball', desc: 'Throws sparkles across the parlor floor.', cost: 9000, rank: 3 },
     { id: 'aquarium', name: 'Saltwater Aquarium', desc: 'A bubbling tank of tropical fish.', cost: 17000, rank: 4 },
   ];
 
-  // Server uniforms (cosmetic). Colours: shirt, stripe, collar, tie, cap band, pants.
+  // Server uniforms. Colours: shirt, stripe, collar, tie, cap band, pants; extras: hat (sailor |
+  // garrison | captain), bow, jacket + jacket2, skates + socks, gold trim.
+  // Locker Room uniforms (earn) are unlocked by a milestone and carry a perk into every shift.
+  // The rest are cosmetic and bought in the shop.
   SA.UNIFORMS = [
-    { id: 'classic', name: 'Classic Sailor', desc: 'Crisp whites with a navy collar. The Scoops Ahoy original.', cost: 0, rank: 1,
+    { id: 'classic', name: 'Classic Scoops Ahoy Whites', desc: 'Crisp blue-and-white sailor suit and cap. The original.', cost: 0, rank: 1, locker: true,
+      perkText: 'Balanced baseline speed and tips.',
       c: { shirt: '#ffffff', stripe: '#cfd9ea', collar: '#1d3557', tie: '#e63946', band: '#1d3557', pants: '#1d3557' } },
+    { id: 'carhop', name: '1985 Roller-Skate Carhop', desc: 'Striped knee socks and retro quad skates.', earn: { tips: 12000 }, locker: true,
+      perk: { speed: 0.15 }, perkText: '+15% floor walking speed (on top of the Roller Skates gear), with a skate glide.',
+      c: { shirt: '#ffffff', stripe: '#ffd1dc', collar: '#e63946', tie: '#ffd23f', band: '#e63946', pants: '#e63946', skates: true, socks: '#ffffff', sockStripe: '#e63946' } },
+    { id: 'jerk', name: 'Vintage Soda Jerk', desc: 'A paper garrison cap and a red bowtie.', earn: { floats: 50 }, locker: true,
+      perk: { floatTip: 4, pour: 0.5 }, perkText: '+$4 on every float and malt, and a faster chrome-tap pour.',
+      c: { shirt: '#ffffff', stripe: '#f1f3f5', collar: '#ffffff', tie: '#e63946', band: '#e63946', pants: '#2b2d42', hat: 'garrison', bow: '#e63946' } },
+    { id: 'windbreaker', name: 'Neon Mall-Rat Windbreaker', desc: 'A teal-and-pink 1985 windbreaker over the sailor shirt.', earn: { combo: 20 }, locker: true,
+      perk: { grace: 2, quickTrash: 2 }, perkText: 'Hustle chains get a 2 s grace window, and a build you trash within 2 s of starting keeps your combo.',
+      c: { shirt: '#20c2b0', stripe: '#20c2b0', collar: '#1d3557', tie: '#ffd23f', band: '#ff4fa3', pants: '#2b2d42', jacket: '#20c2b0', jacket2: '#ff4fa3' } },
+    { id: 'gold', name: 'Golden Admiral Dress Whites', desc: 'A gold-braided nautical jacket and captain\'s cap.', earn: { rank: 7 }, rank: 7, locker: true,
+      perk: { hands: 1, baseTip: 0.15 }, perkText: '+1 carry slot and +15% base tips on every order.',
+      c: { shirt: '#ffffff', stripe: '#cfd9ea', collar: '#1d3557', tie: '#ffc845', band: '#ffc845', pants: '#1d3557', gold: true, hat: 'captain' } },
     { id: 'reef', name: 'Reef Teal', desc: 'Teal collar and a coral neckerchief.', cost: 1500, rank: 1,
       c: { shirt: '#ffffff', stripe: '#c9efe8', collar: '#1f8a7a', tie: '#ff7b39', band: '#1f8a7a', pants: '#1f4f5a' } },
     { id: 'flamingo', name: 'Flamingo Pink', desc: 'Pink stripes and a sunshine tie. Very Miami.', cost: 9000, rank: 3,
@@ -136,9 +234,13 @@ window.SA = window.SA || {};
       c: { shirt: '#22223a', stripe: '#3cf0ff', collar: '#ff4fa3', tie: '#b5ff3c', band: '#3cf0ff', pants: '#1a1a2e' } },
     { id: 'afterdark', name: 'After Dark', desc: 'Deep violet for the after-hours shifts.', cost: 60000, rank: 6,
       c: { shirt: '#3b1f5e', stripe: '#4c2a78', collar: '#b5179e', tie: '#e63946', band: '#7b2cbf', pants: '#1c0f30' } },
-    { id: 'gold', name: 'Golden Nautical', desc: 'Earned, not bought: issued to every Starcourt Manager.', cost: 0, rank: 7, earned: true,
-      c: { shirt: '#ffffff', stripe: '#cfd9ea', collar: '#1d3557', tie: '#ffc845', band: '#ffc845', pants: '#1d3557', gold: true } },
   ];
+  SA.UNIFORM_EARN = { // how each Locker Room milestone reads, and where its progress comes from
+    tips: { text: n => 'Bank ' + SA.fmtMoney(n) + ' in career tips', have: s => s.careerTips },
+    floats: { text: n => 'Serve ' + n + ' fountain floats', have: s => s.floats || 0 },
+    combo: { text: n => 'Reach a ' + n + '× combo streak', have: s => s.bestCombo },
+    rank: { text: n => 'Make ' + SA.RANKS[n - 1].title, have: s => s.rank },
+  };
 
   // Locker pins: a collection shown on your staff badge. Bought in sets as you rank up.
   SA.PINS = [
@@ -201,6 +303,7 @@ window.SA = window.SA || {};
     match: { max: false, text: t => 'Make ' + t + ' table matches' },
     gold: { max: false, text: t => 'Earn ' + t + ' gold service tips' },
     pizza: { max: false, text: t => 'Serve ' + t + ' dessert pizzas' },
+    float: { max: false, text: t => 'Hand out ' + t + ' fountain floats' },
     combo: { max: true, text: t => 'Reach a ' + t + '× combo in one shift' },
     chain: { max: true, text: t => 'Hit a ' + t + '-in-a-row hustle chain' },
     perfect: { max: true, text: () => 'Finish a shift with zero walkouts' },
@@ -229,9 +332,15 @@ window.SA = window.SA || {};
     queueSlots: [{ x: 30, y: 96 }, { x: 30, y: 140 }, { x: 30, y: 184 }, { x: 30, y: 228 }],
     counter: { x: 128, y: 252, w: 232, h: 48 },
     pass: { x: 132, y: 252, w: 170, h: 48, slots: 5, slotW: 34 },
+    // once the soda fountain is in, the pass keeps 4 slots and its 5th spot becomes the float tray
+    floats: { x: 270, y: 252, w: 34, h: 48 },
     dish: { x: 306, y: 252, w: 50, h: 48 },
     serverHome: { x: 216, y: 250 },
+    podium: { x: 58, y: 44 },            // host podium beside the door (base centre)
+    samples: { x: 30, y: 37, w: 56, h: 16 }, // the SAMPLES button over the head of the line
   };
+  // Kitchen right column: the chrome soda fountain (kitchen-local)
+  SA.FOUNTAIN_BOX = { x: 302, y: 112, w: 56, h: 98 };
 
   // Kitchen layout, in kitchen-local units (0,0 = top-left of the kitchen, 360 x 310)
   SA.KITCHEN = {

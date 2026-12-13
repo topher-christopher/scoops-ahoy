@@ -132,8 +132,27 @@
   spec('decor.palms', 40, 44, 20, 44, 'Potted palm in the bottom-left corner of the floor. Anchor: bottom centre of the pot.');
   spec('decor.floor', 360, 214, 0, 0, 'Floor-wax overlay (shine / subtle tiles) over the open floor. Anchor: top-left of the floor below the wall.');
   spec('decor.neon', 38, 14, 19, 7, 'Neon OPEN sign over the door. Anchor: centre.');
-  spec('decor.arcade', 22, 54, 0, 0, 'Arcade cabinet in the bottom-left corner. Anchor: top-left.');
   spec('decor.disco', 14, 14, 7, 7, 'Disco ball hanging over the aisle. Anchor: centre.');
+  // soda fountain + floats
+  spec('glass.empty', 22, 32, 11, 32, 'Empty frosted fountain glass. Anchor: bottom centre of the foot. The scoop sits on the rim, 28 units up.');
+  ['rootbeer', 'cola', 'malt'].forEach(d => spec('glass.' + d, 22, 32, 11, 32, 'Fountain glass filled with ' + SA.ING[d].name + ' (no scoop; the scoop slot is drawn on top). Same box as glass.empty.'));
+  spec('fountain', 56, 98, 0, 0, 'Chrome soda fountain in the kitchen\'s right column (taps, spouts, drip tray). Anchor: top-left.');
+  spec('floats.tray', 34, 20, 17, 10, 'Float tray at the end of the pick-up counter. Anchor: centre.');
+  spec('icon.dump', 32, 32, 16, 16, 'Fountain-mode DUMP button icon.');
+  spec('icon.glass', 32, 32, 16, 16, 'Recipe-strip chip for the frosted glass.');
+  // host podium
+  spec('podium', 16, 26, 8, 26, 'Host podium with brass bell, beside the door. Anchor: bottom centre.');
+  spec('rope.post', 6, 16, 3, 16, 'One brass velvet-rope post. Anchor: bottom centre. The rope swags are drawn between posts.');
+  spec('samples.tray', 16, 8, 8, 8, 'Waffle-cone sample tray on the podium. Anchor: bottom centre.');
+  // renovations (main parlor)
+  spec('reno.tile', 360, 214, 0, 0, 'Chapter 1 checkerboard tile over the open floor. Anchor: top-left of the floor below the wall.');
+  spec('reno.marquee', 108, 21, 0, 0, 'Chapter 3 neon anchor & menu marquee, replacing the cream wall sign. Anchor: top-left (x 152, y 3).');
+  spec('reno.jukebox', 22, 60, 11, 60, 'Chapter 4 corner jukebox (bottom-left of the floor). Anchor: bottom centre.');
+  spec('reno.cabinet', 24, 66, 12, 66, 'Chapter 5 Palace Arcade cabinet (bottom-left corner). Anchor: bottom centre.');
+  spec('polaroid', 14, 17, 7, 0, 'A VIP Regular polaroid hanging from the string lights. Anchor: top centre (the clip).');
+  // satellite locations
+  spec('bg.floor.arcade', 360, 300, 0, 0, 'Palace Arcade Snack Kiosk floor + back wall (same box as bg.floor).');
+  spec('bg.floor.atrium', 360, 300, 0, 0, 'Food Court Atrium floor + back wall (same box as bg.floor).');
 
   const slotImgs = {};
   function loadSlots() {
@@ -302,8 +321,40 @@
     if (t.includes('cherry')) [[-3, -7], [10, -4], [-11, -3]].forEach(([a, d]) => { shape(g, '#e0243f', p => p.arc(a, d, 2.2, 0, Math.PI * 2), { sx: 0.6, sy: 0.6, lw: 1 }); shine(g, a - 0.7, d - 0.8, 0.8, 0.5, 0.8); });
   }
 
+  // Frosted fountain glass. Origin = bottom of the foot; d = { soda, scoop } (either may be missing).
+  const BOWL = p => { p.moveTo(-6, -7); p.quadraticCurveTo(-9.5, -17, -8.2, -28); p.lineTo(8.2, -28); p.quadraticCurveTo(9.5, -17, 6, -7); p.closePath(); };
+  function drawGlass(g, d, fill) {
+    const sd = d.soda ? SA.ING[d.soda] : null;
+    const k = fill == null ? 1 : fill; // 0..1 while the soda is pouring
+    if (!slot(g, sd ? 'glass.' + d.soda : 'glass.empty', 0, 0)) {
+      shape(g, '#e3f1f7', p => p.ellipse(0, -1.6, 7.5, 2.3, 0, 0, Math.PI * 2), { cel: false, lw: 1.1 });
+      shape(g, '#e3f1f7', p => p.roundRect(-1.7, -7.5, 3.4, 6.5, 1), { cel: false, lw: 1 });
+      if (sd && k > 0) {
+        const top = -7 - 20 * k;
+        g.save(); g.beginPath(); BOWL(g); g.clip();
+        g.fillStyle = sd.col; g.fillRect(-11, top, 22, 30);
+        g.fillStyle = sd.light; g.fillRect(-11, top, 6, 30);
+        g.fillStyle = sd.foam; g.beginPath(); g.ellipse(0, top, 10, 2.8, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.55)';
+        [[-3, -12], [2, -16], [4, -10], [-1, -20], [3, -23]].forEach(([a, b]) => { if (b > top + 2) { g.beginPath(); g.arc(a, b, 0.8, 0, Math.PI * 2); g.fill(); } });
+        g.restore();
+      }
+      g.save(); g.globalAlpha = sd ? 0.18 : 0.45; g.fillStyle = '#eaf6fb'; g.beginPath(); BOWL(g); g.fill(); g.restore();
+      g.beginPath(); BOWL(g); g.lineWidth = 1.3; g.lineJoin = 'round'; g.strokeStyle = OL; g.stroke();
+      shine(g, -5, -19, 1.1, 5.5, 0.65);
+    }
+    if (sd && k >= 1) { // striped straw
+      g.save(); g.lineCap = 'round';
+      g.strokeStyle = OL; g.lineWidth = 3.2; g.beginPath(); g.moveTo(2.5, -20); g.lineTo(7.5, -41); g.stroke();
+      g.strokeStyle = '#ffffff'; g.lineWidth = 1.8; g.stroke();
+      g.strokeStyle = '#e63946'; g.setLineDash([2, 2]); g.stroke(); g.restore();
+    }
+    if (d.scoop) { g.save(); g.translate(0, -29.5); g.scale(0.88, 0.88); drawScoop(g, d.scoop, 0, 0); g.restore(); }
+  }
+
   function recipeKey(r, hidden) {
     const tops = (r.toppings || []).filter((_, i) => i !== hidden).slice().sort().join(',');
+    if (r.kind === 'drink') return 'd:' + (r.soda || '') + ':' + (r.scoop || '');
     if (r.kind === 'pizza') return 'z:' + (r.sauce || '') + ':' + tops;
     return 'i:' + (r.vessel || '') + ':' + r.scoops.join(',') + ':' + (r.sauce || '') + ':' + tops;
   }
@@ -311,7 +362,9 @@
   function buildSprite(r, sc, hidden) {
     const h = hidden == null ? -1 : hidden;
     const r2 = h >= 0 ? Object.assign({}, r, { toppings: r.toppings.filter((_, i) => i !== h) }) : r;
-    return sprite('b' + recipeKey(r, h), sc || 1, 54, 92, 27, 86, g => { if (r.kind === 'pizza') drawPizza(g, r2); else drawIceCream(g, r2); });
+    return sprite('b' + recipeKey(r, h), sc || 1, 54, 92, 27, 86, g => {
+      if (r.kind === 'drink') drawGlass(g, r2); else if (r.kind === 'pizza') drawPizza(g, r2); else drawIceCream(g, r2);
+    });
   }
   function drawBuild(c, r, x, y, sc, opts) {
     opts = opts || {};
@@ -329,6 +382,18 @@
       const ing = SA.ING[id];
       const cat = ing ? ing.cat : id;
       if (cat === 'scoop') { drawScoop(g, id, 0, 1); return; }
+      if (cat === 'soda') { // a tap handle over a filled glass
+        g.save(); g.translate(2, 15.5); g.scale(0.78, 0.78); drawGlass(g, { soda: id }); g.restore();
+        shape(g, ing.col, p => p.roundRect(-13, -16, 7, 12, 3.5), { lw: 1.1 });
+        shape(g, '#cfd8e2', p => p.roundRect(-11, -5, 3, 5, 1), { cel: false, lw: 0.9 });
+        return;
+      }
+      if (id === 'glass') { g.save(); g.translate(0, 14); drawGlass(g, {}); g.restore(); return; }
+      if (id === 'dump') {
+        g.save(); g.translate(-2, 12); g.rotate(-0.9); drawGlass(g, {}); g.restore();
+        g.fillStyle = '#8fd3f4'; [[6, 6, 2.4], [10, 9, 1.6], [3, 10, 1.4]].forEach(([a, b, r]) => { g.beginPath(); g.arc(a, b, r, 0, Math.PI * 2); g.fill(); });
+        return;
+      }
       if (cat === 'vessel') {
         if (id === 'boat') { g.translate(0, 6); g.scale(0.72, 0.72); drawIceCream(g, { vessel: 'boat', scoops: [], toppings: [] }); return; }
         g.translate(0, id === 'cone' ? 13 : 11); g.scale(0.85, 0.85); drawVessel(g, id); return;
@@ -490,8 +555,20 @@
     }
     if (L.sailor) {
       const band = L.uni ? L.uni.band : L.gold ? '#ffc845' : '#1d3557';
-      shape(g, '#ffffff', p => { p.moveTo(x - 10.5, y - 7); p.bezierCurveTo(x - 11, y - 18, x + 11, y - 18, x + 10.5, y - 7); p.closePath(); }, { sx: 1, sy: 1.5 });
-      shape(g, band, p => p.roundRect(x - 11, y - 9, 22, 4, 2), { cel: false, lw: 1 });
+      const hat = L.uni && L.uni.hat;
+      if (hat === 'garrison') { // paper soda-jerk cap, worn low and a little tilted
+        shape(g, '#ffffff', p => { p.moveTo(x - 11.5, y - 6.5); p.lineTo(x + 11.5, y - 8); p.lineTo(x + 8, y - 16.5); p.quadraticCurveTo(x, y - 12.5, x - 8.5, y - 15); p.closePath(); }, { sx: 1, sy: 1.4 });
+        shape(g, band, p => { p.moveTo(x - 11.5, y - 6.5); p.lineTo(x + 11.5, y - 8); p.lineTo(x + 11.2, y - 10.4); p.lineTo(x - 11.2, y - 9); p.closePath(); }, { cel: false, lw: 0.9 });
+      } else if (hat === 'captain') { // white crown, navy band with gold braid, black brim, anchor badge
+        shape(g, '#ffffff', p => p.ellipse(x, y - 14, 13, 4.6, 0, 0, Math.PI * 2), { sx: 1, sy: 1.2 });
+        shape(g, '#1d3557', p => p.roundRect(x - 10.5, y - 13, 21, 6.5, 2), { cel: false, lw: 1 });
+        shape(g, '#ffc845', p => p.roundRect(x - 10.5, y - 9, 21, 1.9, 0.9), { cel: false, lw: 0.6 });
+        shape(g, '#16141f', p => { p.moveTo(x - 10.5, y - 6.8); p.quadraticCurveTo(x + 1, y - 2, x + 12, y - 6.4); p.lineTo(x + 10.5, y - 7.6); p.closePath(); }, { cel: false, lw: 1 });
+        shape(g, '#ffc845', p => p.arc(x, y - 14.5, 2.4, 0, Math.PI * 2), { cel: false, lw: 0.8 });
+      } else {
+        shape(g, '#ffffff', p => { p.moveTo(x - 10.5, y - 7); p.bezierCurveTo(x - 11, y - 18, x + 11, y - 18, x + 10.5, y - 7); p.closePath(); }, { sx: 1, sy: 1.5 });
+        shape(g, band, p => p.roundRect(x - 11, y - 9, 22, 4, 2), { cel: false, lw: 1 });
+      }
     }
   }
 
@@ -504,13 +581,24 @@
     g.save(); g.beginPath(); path(g); g.clip();
     if (L.stripe) { g.fillStyle = L.stripe; for (let k = top + 8; k < bottom; k += 6) g.fillRect(x - hw - 3, k, hw * 2 + 6, 2.4); }
     if (L.sailor) { g.fillStyle = L.uni ? L.uni.stripe : '#cfd9ea'; for (let k = top + 11; k < bottom; k += 4.5) g.fillRect(x - hw - 3, k, hw * 2 + 6, 1.6); }
+    if (L.uni && L.uni.jacket2) { // windbreaker: a pink chevron panel and a zip
+      g.fillStyle = L.uni.jacket2;
+      g.beginPath(); g.moveTo(x - hw - 4, top + 9); g.lineTo(x, top + 17); g.lineTo(x + hw + 4, top + 9); g.lineTo(x + hw + 4, top + 14); g.lineTo(x, top + 22); g.lineTo(x - hw - 4, top + 14); g.closePath(); g.fill();
+      g.fillStyle = '#3b3f5c'; g.fillRect(x - 0.6, top + 11, 1.2, bottom - top - 11);
+    }
     if (L.sleeve) { g.fillStyle = L.sleeve; g.fillRect(x - hw - 4, top, 6, bottom - top); g.fillRect(x + hw - 2, top, 6, bottom - top); }
     g.restore();
     g.beginPath(); path(g); g.lineWidth = LW; g.strokeStyle = OL; g.stroke();
     if (L.sailor) {
       shape(g, L.uni ? L.uni.collar : '#1d3557', p => { p.moveTo(x - 9, top + 0.8); p.lineTo(x, top + 12); p.lineTo(x + 9, top + 0.8); p.closePath(); }, { cel: false, lw: 1 });
       if (L.gold) { g.strokeStyle = '#ffc845'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(x - 7, top + 2); g.lineTo(x, top + 10); g.lineTo(x + 7, top + 2); g.stroke(); }
-      shape(g, L.uni ? L.uni.tie : L.gold ? '#ffc845' : '#e63946', p => { p.moveTo(x - 4, top + 10); p.lineTo(x + 4, top + 10); p.lineTo(x, top + 17); p.closePath(); }, { cel: false, lw: 1 });
+      if (L.uni && L.uni.bow) { // soda-jerk bowtie
+        shape(g, L.uni.bow, p => { p.moveTo(x, top + 9); p.lineTo(x - 6, top + 6); p.lineTo(x - 6, top + 12); p.closePath(); p.moveTo(x, top + 9); p.lineTo(x + 6, top + 6); p.lineTo(x + 6, top + 12); p.closePath(); }, { cel: false, lw: 1 });
+        shape(g, dk(L.uni.bow, 0.2), p => p.arc(x, top + 9, 1.7, 0, Math.PI * 2), { cel: false, lw: 0.8 });
+      } else shape(g, L.uni ? L.uni.tie : L.gold ? '#ffc845' : '#e63946', p => { p.moveTo(x - 4, top + 10); p.lineTo(x + 4, top + 10); p.lineTo(x, top + 17); p.closePath(); }, { cel: false, lw: 1 });
+      if (L.uni && L.uni.hat === 'captain') { // gold braid on the shoulders
+        g.fillStyle = '#ffc845'; g.fillRect(x - hw - 1, top + 3, 5, 2); g.fillRect(x + hw - 4, top + 3, 5, 2);
+      }
     } else if (L.collar) {
       shape(g, L.collar, p => { p.moveTo(x - 6, top + 0.5); p.lineTo(x, top + 6); p.lineTo(x + 6, top + 0.5); p.lineTo(x + 3, top + 0.5); p.lineTo(x, top + 3); p.lineTo(x - 3, top + 0.5); p.closePath(); }, { cel: false, lw: 0.9 });
       if (L.acc === 'guardcap') shape(g, '#ffc845', p => p.arc(x - 6, top + 9, 2, 0, Math.PI * 2), { cel: false, lw: 0.8 });
@@ -547,11 +635,24 @@
       const sw = walk ? (frame === 1 ? 2.4 : -2.4) : 0;
       const wy = -17;
       const pants = L.pants || '#2b3a67';
-      shape(g, pants, p => p.roundRect(-8.5 + sw * 0.4, wy - 2, 7.5, 17 - (walk && frame === 1 ? 1.5 : 0), 3), { sx: 1.2, sy: 0 });
-      shape(g, pants, p => p.roundRect(1 - sw * 0.4, wy - 2, 7.5, 17 - (walk && frame !== 1 ? 1.5 : 0), 3), { sx: 1.2, sy: 0 });
-      const shoe = L.shoe || '#f4f1ea';
-      shape(g, shoe, p => p.roundRect(-10 + sw * 0.6, -4 - (walk && frame === 1 ? 1.5 : 0), 9, 4.5, 2.2), { cel: false, lw: 1.1 });
-      shape(g, shoe, p => p.roundRect(1 - sw * 0.6, -4 - (walk && frame !== 1 ? 1.5 : 0), 9, 4.5, 2.2), { cel: false, lw: 1.1 });
+      const U = L.uni || {};
+      if (U.skates) { // carhop: shorts, striped knee socks and quad skates (they glide, so no stride)
+        [-8.5, 1].forEach(lx => {
+          shape(g, U.socks, p => p.roundRect(lx, wy - 2, 7.5, 15, 3), { sx: 1.2, sy: 0 });
+          g.fillStyle = U.sockStripe; g.fillRect(lx + 0.8, wy + 4, 6, 1.6); g.fillRect(lx + 0.8, wy + 7.5, 6, 1.6);
+          shape(g, pants, p => p.roundRect(lx - 0.5, wy - 3, 8.5, 6, 2.5), { cel: false, lw: 1 });
+          shape(g, '#fffaf2', p => p.roundRect(lx - 1.5, -8, 10, 6, 2.5), { cel: false, lw: 1.1 });
+          shape(g, '#ff9fb2', p => p.roundRect(lx - 2, -3, 11, 2.2, 1), { cel: false, lw: 0.9 });
+          shape(g, '#ffd23f', p => p.arc(lx + 0.5, 0.4, 1.9, 0, Math.PI * 2), { cel: false, lw: 0.9 });
+          shape(g, '#ffd23f', p => p.arc(lx + 6.5, 0.4, 1.9, 0, Math.PI * 2), { cel: false, lw: 0.9 });
+        });
+      } else {
+        shape(g, pants, p => p.roundRect(-8.5 + sw * 0.4, wy - 2, 7.5, 17 - (walk && frame === 1 ? 1.5 : 0), 3), { sx: 1.2, sy: 0 });
+        shape(g, pants, p => p.roundRect(1 - sw * 0.4, wy - 2, 7.5, 17 - (walk && frame !== 1 ? 1.5 : 0), 3), { sx: 1.2, sy: 0 });
+        const shoe = L.shoe || '#f4f1ea';
+        shape(g, shoe, p => p.roundRect(-10 + sw * 0.6, -4 - (walk && frame === 1 ? 1.5 : 0), 9, 4.5, 2.2), { cel: false, lw: 1.1 });
+        shape(g, shoe, p => p.roundRect(1 - sw * 0.6, -4 - (walk && frame !== 1 ? 1.5 : 0), 9, 4.5, 2.2), { cel: false, lw: 1.1 });
+      }
       shape(g, L.sleeve || L.shirt, p => p.roundRect(-14 - sw * 0.3, wy - 18, 5, 16, 2.5), { cel: false, lw: 1.1 });
       shape(g, L.skin, p => p.arc(-11.5 - sw * 0.3, wy - 1, 2.6, 0, Math.PI * 2), { cel: false, lw: 1 });
       if (L.acc === 'bag') {
@@ -600,30 +701,52 @@
     if (!SERVER_LOOKS[u.id]) SERVER_LOOKS[u.id] = Object.assign({}, SERVER_LOOK, { shirt: u.c.shirt, pants: u.c.pants, uni: u.c, gold: !!u.c.gold, _id: 0 });
     return SERVER_LOOKS[u.id];
   }
-  function drawServer(c, x, y, t, walking, hands, uniform) {
+  // opts.tele = After-Hours Rift telekinesis (extra trays float beside the sailor)
+  function drawServer(c, x, y, t, walking, hands, uniform, opts) {
+    opts = opts || {};
     const L = serverLook(uniform === true ? 'gold' : uniform || 'classic');
-    const ph = walking ? Math.floor(t * 6) % 2 : 0;
+    const skate = !!(L.uni && L.uni.skates);
+    const ph = walking && !skate ? Math.floor(t * 6) % 2 : 0; // skates glide instead of stepping
     const key = walking && ph ? 'server.walk' : 'server.stand';
-    if (!slot(c, key, x, y - (walking && ph ? 1 : 0))) {
+    const lift = walking && ph ? 1 : 0;
+    if (skate && walking) { // speed lines behind the glide
+      c.save(); c.strokeStyle = 'rgba(46,36,66,0.35)'; c.lineWidth = 1.4; c.lineCap = 'round';
+      for (let i = 0; i < 3; i++) { const yy = y - 6 - i * 9, w = 6 + ((t * 30 + i * 5) % 6); c.beginPath(); c.moveTo(x - 16 - w, yy); c.lineTo(x - 16, yy); c.stroke(); }
+      c.restore();
+    }
+    if (opts.tele) { // a soft violet aura
+      c.save(); c.globalAlpha = 0.28 + 0.1 * Math.sin(t * 4); c.fillStyle = '#b388ff';
+      c.beginPath(); c.ellipse(x, y - 34, 22, 40, 0, 0, Math.PI * 2); c.fill(); c.restore();
+    }
+    if (!slot(c, key, x, y - lift)) {
       const blink = (t % 3.7) < 0.12;
-      blit(c, personPose(L, walking ? 'walk' : 'stand', 'happy', walking ? ph : (blink ? 2 : 0)), x, y - (walking && ph ? 1 : 0));
+      blit(c, personPose(L, walking && !skate ? 'walk' : 'stand', 'happy', walking && !skate ? ph : (blink ? 2 : 0)), x, y - lift);
     }
-    // carried items on a tray over the shoulder
+    // carried items: up to 3 on the tray over the shoulder; telekinetic extras float to the left
     const held = hands.filter(Boolean);
-    if (held.length) {
+    const onTray = held.slice(0, 3), floating = held.slice(3);
+    const drawHeld = (h, ix, iy) => {
+      if (h.kind === 'tub') {
+        shape(c, '#adb5bd', p => p.roundRect(ix - 5.5, iy - 6, 11, 6, 2), { cel: false, lw: 1 });
+        rr(c, ix - 4, iy - 8, 3, 3, 1, '#f1f3f5');
+      } else if (h.kind === 'drink') {
+        drawBuild(c, h.item.drink, ix, iy - 1, 0.42);
+        rr(c, ix - 4, iy + 3, 8, 3, 1.5, h.item.party.booth ? h.item.party.booth.color : '#8fd3f4');
+      } else {
+        drawBuild(c, h.ready.ticket.items[0].recipe, ix, iy - 1, 0.42);
+        rr(c, ix - 4, iy + 3, 8, 3, 1.5, h.ready.ticket.color);
+      }
+    };
+    if (onTray.length) {
       const tx = x + 14, ty = y - 50;
-      shape(c, '#cfd8e2', p => p.ellipse(tx, ty, 8 + held.length * 5, 2.6, 0, 0, Math.PI * 2), { cel: false, lw: 1.1 });
-      held.forEach((h, i) => {
-        const ix = tx + (i - (held.length - 1) / 2) * 11;
-        if (h.kind === 'tub') {
-          shape(c, '#adb5bd', p => p.roundRect(ix - 5.5, ty - 6, 11, 6, 2), { cel: false, lw: 1 });
-          rr(c, ix - 4, ty - 8, 3, 3, 1, '#f1f3f5');
-        } else {
-          drawBuild(c, h.ready.ticket.items[0].recipe, ix, ty - 1, 0.42);
-          rr(c, ix - 4, ty + 3, 8, 3, 1.5, h.ready.ticket.color);
-        }
-      });
+      shape(c, '#cfd8e2', p => p.ellipse(tx, ty, 8 + onTray.length * 5, 2.6, 0, 0, Math.PI * 2), { cel: false, lw: 1.1 });
+      onTray.forEach((h, i) => drawHeld(h, tx + (i - (onTray.length - 1) / 2) * 11, ty));
     }
+    floating.forEach((h, i) => {
+      const fx = x - 22 - i * 13, fy = y - 44 + Math.sin(t * 3 + i * 1.7) * 2.5;
+      c.save(); c.globalAlpha = 0.45; c.fillStyle = '#c9a7ff'; c.beginPath(); c.ellipse(fx, fy + 1, 8, 2.6, 0, 0, Math.PI * 2); c.fill(); c.restore();
+      drawHeld(h, fx, fy);
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -632,9 +755,9 @@
   function boothKind(b) { return b.kind === 'corner' ? 'corner' : b.kind === 'stool' ? 'stool' : 'booth'; }
   function boothBack(b) {
     const k = boothKind(b);
-    return sprite('bb' + b.id + k + b.color, 1, b.w + 4, b.h + 4, 2, 2, g => {
+    return sprite('bb' + b.id + k + b.color + (b.uph || 0), 1, b.w + 4, b.h + 4, 2, 2, g => {
       if (slot(g, k + '.back', 0, 0)) return;
-      const w = b.w, h = b.h, col = b.color;
+      const w = b.w, h = b.h, col = b.uph === 2 ? dk(b.color, 0.18) : b.color;
       if (k === 'stool') {
         g.fillStyle = 'rgba(30,16,50,0.12)'; g.beginPath(); g.ellipse(w / 2, h - 2, 22, 4, 0, 0, Math.PI * 2); g.fill();
         shape(g, '#c9d3dc', p => p.roundRect(w / 2 - 3, h - 22, 6, 20, 2), { cel: false, lw: 1.2 });
@@ -645,10 +768,21 @@
       g.fillStyle = 'rgba(30,16,50,0.13)'; g.beginPath(); g.ellipse(w / 2, h - 1, w * 0.44, 5, 0, 0, Math.PI * 2); g.fill();
       shape(g, col, p => p.roundRect(0, 0, w, backH, 14));
       shape(g, lt(col, 0.2), p => p.roundRect(3, 3, w - 6, 11, 8), { cel: false, lw: 1 });
-      g.strokeStyle = dk(col, 0.28); g.lineWidth = 1.2; g.lineCap = 'round';
-      for (let x = 20; x < w - 12; x += 20) { g.beginPath(); g.moveTo(x, 18); g.lineTo(x, backH - 7); g.stroke(); }
-      g.fillStyle = dk(col, 0.3);
-      for (let x = 20; x < w - 12; x += 20) { g.beginPath(); g.arc(x, 19, 1.2, 0, Math.PI * 2); g.fill(); }
+      if (b.uph === 2) { // Ch. 2 plush velvet: diamond tufting, brass buttons, gold piping
+        g.strokeStyle = dk(col, 0.3); g.lineWidth = 1;
+        for (let x = 4; x < w + 20; x += 18) { g.beginPath(); g.moveTo(x, 16); g.lineTo(x - 18, backH - 4); g.moveTo(x - 18, 16); g.lineTo(x, backH - 4); g.stroke(); }
+        for (let x = 13; x < w - 4; x += 18) for (const y of [25, 43]) if (y < backH - 6) shape(g, '#ffd23f', p => p.arc(x, y, 1.6, 0, Math.PI * 2), { cel: false, lw: 0.7 });
+        g.strokeStyle = '#e2b43c'; g.lineWidth = 2; g.beginPath(); g.roundRect(1.5, 1.5, w - 3, backH - 3, 13); g.stroke();
+      } else {
+        g.strokeStyle = dk(col, 0.28); g.lineWidth = 1.2; g.lineCap = 'round';
+        for (let x = 20; x < w - 12; x += 20) { g.beginPath(); g.moveTo(x, 18); g.lineTo(x, backH - 7); g.stroke(); }
+        g.fillStyle = dk(col, 0.3);
+        for (let x = 20; x < w - 12; x += 20) { g.beginPath(); g.arc(x, 19, 1.2, 0, Math.PI * 2); g.fill(); }
+      }
+      if (b.uph === 1) { // Ch. 2 glossy vinyl: white piping and a long shine
+        g.strokeStyle = '#ffffff'; g.lineWidth = 1.6; g.beginPath(); g.roundRect(2.5, 2.5, w - 5, backH - 5, 12); g.stroke();
+        shine(g, w * 0.3, backH * 0.55, w * 0.18, 1.6, 0.45);
+      }
     });
   }
   function boothFront(b) {
@@ -774,45 +908,162 @@
     return s;
   }
 
-  function floorBG(decor, extra) {
+  // Each clock-in location has its own floor and back wall. The main parlor wears your decor
+  // and renovations; the satellite locations bring their own look.
+  const ZONE_STYLE = {
+    parlor: { floor: P.floor, wall: P.wall, trim: '#1f3a66', facade: ['#e9dcf5', '#d9c8ec'] },
+    arcade: { floor: '#5a4c8c', wall: '#1d1638', trim: '#2c2160', facade: ['#3a2f66', '#2a2150'] },
+    atrium: { floor: '#efe7d6', wall: '#bfe3f2', trim: '#4f8a6a', facade: ['#e6f3ef', '#d3e9e1'] },
+  };
+  // a few looks for the VIP Regular polaroids
+  const VIP_LOOKS = {
+    shopper: { skin: '#f5d0b0', skinShade: '#e3b896', hair: '#c98d3a', hairStyle: 1, shirt: '#ffafcc', bg: '#ffe3ef' },
+    kid: { skin: '#e8b48a', skinShade: '#d39d72', hair: '#2b1d12', hairStyle: 3, shirt: '#3a86ff', acc: 'cap', capCol: '#e63946', bg: '#d8ecff' },
+    couple: { skin: '#c68a5e', skinShade: '#ad744b', hair: '#111111', hairStyle: 2, shirt: '#cdb4db', bg: '#efe3ff' },
+    insider: { skin: '#ffe0c4', skinShade: '#efc9a8', hair: '#5a3a1e', hairStyle: 0, shirt: '#1a1a2e', acc: 'shades', bg: '#ffd6ea' },
+    security: { skin: '#8d5a3b', skinShade: '#774a2f', hair: '#2b1d12', hairStyle: 5, shirt: '#3d5a80', acc: 'guardcap', bg: '#dfe7f5' },
+    teens: { skin: '#f5d0b0', skinShade: '#e3b896', hair: '#e8d27a', hairStyle: 4, shirt: '#b5ff3c', acc: 'walkman', bg: '#e9ffd6' },
+    critic: { skin: '#f5d0b0', skinShade: '#e3b896', hair: '#d9d9d9', hairStyle: 5, shirt: '#6d2e46', acc: 'beret', bg: '#fff1cc' },
+  };
+  function drawPolaroid(g, type) { // origin = top centre (the clip); 14 x 17
+    if (slot(g, 'polaroid', 0, 0)) { /* frame from your art; the face is still drawn */ } else {
+      g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(-6, 1.5, 14, 17);
+      shape(g, '#fffdf6', p => p.roundRect(-7, 0.5, 14, 17, 1.2), { cel: false, lw: 0.9 });
+    }
+    const L = VIP_LOOKS[type] || VIP_LOOKS.shopper;
+    g.save(); g.beginPath(); g.rect(-5.5, 2, 11, 10.5); g.clip();
+    g.fillStyle = L.bg; g.fillRect(-6, 2, 12, 11);
+    g.translate(0, 9.5); g.scale(0.42, 0.42);
+    g.fillStyle = L.shirt; g.beginPath(); g.ellipse(0, 18, 14, 9, 0, 0, Math.PI * 2); g.fill();
+    head(g, 0, 0, L, 'happy', false);
+    g.restore();
+    rr(g, -2.5, -1.2, 5, 3, 1, '#e2b43c');
+  }
+  function polaroidSprite(type, sc) { return sprite('pol' + type, sc || 1, 16, 21, 8, 2, g => drawPolaroid(g, type)); }
+
+  function floorBG(look, extra) {
+    look = look || {};
     extra = Math.max(0, Math.round(extra));
-    const dkey = Object.keys(decor).filter(k => decor[k]).sort().join(',');
-    return bgSprite('floor' + dkey + ':' + extra, SA.W, SA.FLOOR_H + extra, 0, extra, g => {
-      const W = SA.W;
-      // extra wall for tall phones
-      const marquee = extra >= 46;
-      if (extra > 0 && !slot(g, 'bg.wall', 0, 0)) drawFacade(g, extra);
-      if (slot(g, 'bg.floor', 0, 0)) return;
-      // floor: calm, low-contrast
-      g.fillStyle = P.floor; g.fillRect(0, 36, W, SA.FLOOR_H - 36);
-      g.save(); g.globalAlpha = 0.07; g.strokeStyle = '#7a5c3a'; g.lineWidth = 1;
-      for (let y = 66; y < 252; y += 30) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); }
-      g.restore();
-      if (decor.floor && !slot(g, 'decor.floor', 0, 38)) {
-        g.save(); g.globalAlpha = 0.045; g.fillStyle = '#e0524f';
-        for (let y = 36; y < 252; y += 30) for (let x = ((y - 36) / 30) % 2 ? 30 : 0; x < W; x += 60) g.fillRect(x, y, 30, 30);
-        g.globalAlpha = 0.35; g.fillStyle = '#ffffff';
-        [[70, 120], [250, 90], [170, 210], [310, 230]].forEach(([x, y]) => { g.beginPath(); g.ellipse(x, y, 26, 3, -0.2, 0, Math.PI * 2); g.fill(); });
-        g.restore();
+    const decor = look.decor || {}, reno = look.reno || {}, zone = look.zone || 'parlor';
+    const on = o => Object.keys(o).filter(k => o[k]).sort().join(',');
+    const key = 'floor|' + zone + '|' + on(decor) + '|' + on(reno) + '|' + (look.fountain ? 'f' : '') + (look.spouts ? 's' : '') +
+      (look.rope ? 'r' : '') + (look.samples ? 'm' : '') + '|' + (look.vip || []).join(',') + ':' + extra;
+    return bgSprite(key, SA.W, SA.FLOOR_H + extra, 0, extra, g => {
+      const Z = ZONE_STYLE[zone] || ZONE_STYLE.parlor;
+      if (extra > 0 && !slot(g, 'bg.wall', 0, 0)) drawFacade(g, extra, Z);
+      if (!slot(g, zone === 'parlor' ? 'bg.floor' : 'bg.floor.' + zone, 0, 0)) {
+        drawFloorBase(g, Z, zone, decor, reno);
+        drawBackWall(g, Z, zone, decor, reno, extra >= 46);
+        drawCounter(g, look, reno);
       }
-      // back wall strip
-      g.fillStyle = P.wall; g.fillRect(0, 0, W, 30);
+      if (look.fountain) drawFloatTray(g, look);
+      if (zone === 'parlor') drawCorner(g, decor, reno);
+      if (look.rope) drawPodium(g, look);
+      if (zone === 'parlor' && reno.lights) drawStringLights(g, look.vip || []);
+    });
+  }
+
+  function drawFloorBase(g, Z, zone, decor, reno) {
+    const W = SA.W;
+    g.fillStyle = Z.floor; g.fillRect(0, 36, W, SA.FLOOR_H - 36);
+    g.save();
+    if (zone === 'arcade') { // low-key arcade carpet: scattered neon squiggles and dots
+      const cols = ['#ff7ac8', '#6ef2ff', '#ffe066'];
+      g.globalAlpha = 0.16; g.lineWidth = 1.6; g.lineCap = 'round';
+      for (let i = 0; i < 70; i++) {
+        const x = (i * 97) % W, y = 44 + (i * 53) % 206;
+        g.strokeStyle = g.fillStyle = cols[i % 3];
+        if (i % 3 === 0) { g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 4, y - 4, x + 8, y); g.quadraticCurveTo(x + 12, y + 4, x + 16, y); g.stroke(); }
+        else if (i % 3 === 1) { g.beginPath(); g.arc(x, y, 1.8, 0, Math.PI * 2); g.fill(); }
+        else { g.beginPath(); g.moveTo(x, y - 3); g.lineTo(x + 3.5, y + 3); g.lineTo(x - 3.5, y + 3); g.closePath(); g.stroke(); }
+      }
+    } else if (zone === 'atrium') { // big stone tiles and soft skylight shafts
+      g.globalAlpha = 0.1; g.strokeStyle = '#8a7a5c'; g.lineWidth = 1;
+      for (let y = 96; y < 252; y += 60) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); }
+      for (let x = 60; x < W; x += 60) { g.beginPath(); g.moveTo(x + 0.5, 38); g.lineTo(x + 0.5, 252); g.stroke(); }
+      g.globalAlpha = 0.16; g.fillStyle = '#ffffff';
+      [[40, 70], [170, 60], [290, 80]].forEach(([x, w]) => { g.beginPath(); g.moveTo(x, 38); g.lineTo(x + w, 38); g.lineTo(x + w - 60, 252); g.lineTo(x - 60, 252); g.closePath(); g.fill(); });
+    } else if (reno.tile && !slot(g, 'reno.tile', 0, 38)) { // Ch. 1: a soft navy-and-cream checker
+      g.globalAlpha = 0.07; g.fillStyle = '#1f3a66';
+      for (let y = 38, j = 0; y < 252; y += 30, j++) for (let x = (j % 2) * 30; x < W; x += 60) g.fillRect(x, y, 30, Math.min(30, 252 - y));
+      g.globalAlpha = 0.5; g.fillStyle = '#e2b43c'; g.fillRect(0, 38, W, 1.5);
+    } else {
+      g.globalAlpha = 0.07; g.strokeStyle = '#7a5c3a'; g.lineWidth = 1;
+      for (let y = 66; y < 252; y += 30) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); }
+    }
+    g.restore();
+    if (zone === 'parlor' && decor.floor && !slot(g, 'decor.floor', 0, 38)) {
+      g.save();
+      if (!reno.tile) { g.globalAlpha = 0.045; g.fillStyle = '#e0524f'; for (let y = 36; y < 252; y += 30) for (let x = ((y - 36) / 30) % 2 ? 30 : 0; x < W; x += 60) g.fillRect(x, y, 30, 30); }
+      g.globalAlpha = 0.35; g.fillStyle = '#ffffff';
+      [[70, 120], [250, 90], [170, 210], [310, 230]].forEach(([x, y]) => { g.beginPath(); g.ellipse(x, y, 26, 3, -0.2, 0, Math.PI * 2); g.fill(); });
+      g.restore();
+    }
+    if (zone === 'parlor' && reno.lights) { // Ch. 6: warm golden light pooling on the floor
+      const gr = g.createRadialGradient(180, 140, 20, 180, 140, 220);
+      gr.addColorStop(0, 'rgba(255,200,90,0.10)'); gr.addColorStop(1, 'rgba(255,200,90,0)');
+      g.fillStyle = gr; g.fillRect(0, 36, W, 216);
+    }
+  }
+
+  function drawDoor(g, dark) {
+    shape(g, dark ? '#4a4470' : '#cfd8e2', p => p.roundRect(4, -4, 50, 42, 3), { cel: false });
+    shape(g, dark ? '#6a5fb0' : '#8fd3f4', p => p.roundRect(8, 0, 20, 36, 2), { cel: false, lw: 1.1 });
+    shape(g, dark ? '#6a5fb0' : '#8fd3f4', p => p.roundRect(30, 0, 20, 36, 2), { cel: false, lw: 1.1 });
+    shine(g, 14, 10, 2, 7, 0.5); shine(g, 36, 10, 2, 7, 0.5);
+    rr(g, 24, 16, 2, 8, 1, '#7d8794'); rr(g, 32, 16, 2, 8, 1, '#7d8794');
+  }
+
+  function drawBackWall(g, Z, zone, decor, reno, marquee) {
+    const W = SA.W;
+    g.fillStyle = Z.wall; g.fillRect(0, 0, W, 30);
+    if (zone === 'arcade') {
+      g.save(); g.lineCap = 'round';
+      [['#ff4fa3', 6], ['#3cf0ff', 23]].forEach(([c, y]) => { g.shadowColor = c; g.shadowBlur = 5; g.strokeStyle = c; g.lineWidth = 1.6; g.beginPath(); g.moveTo(58, y); g.lineTo(W - 4, y); g.stroke(); });
+      g.restore();
+      g.fillStyle = Z.trim; g.fillRect(0, 28, W, 10); g.fillStyle = '#ff4fa3'; g.fillRect(0, 28, W, 2);
+      drawDoor(g, true);
+      shape(g, '#0f0b22', p => p.roundRect(140, 3, 132, 22, 6), { cel: false, ol: '#3cf0ff', lw: 1.4 });
+      text(g, 'PALACE ARCADE', 206, 11, { size: 9.5, col: '#6ef2ff' });
+      text(g, '★ SCOOPS AHOY SNACK KIOSK ★', 206, 20, { size: 5.8, col: '#ff8fd0' });
+      [[80, '#ffe066'], [110, '#6ef2ff'], [300, '#ff8fd0'], [330, '#b5ff3c']].forEach(([x, c]) => { // little pixel critters
+        g.fillStyle = c; [[0, 0], [2, 0], [4, 0], [-2, 2], [0, 2], [2, 2], [4, 2], [6, 2], [-2, 4], [2, 4], [6, 4], [0, 6], [4, 6]].forEach(([a, b]) => g.fillRect(x + a, 9 + b, 2, 2));
+      });
+    } else if (zone === 'atrium') {
+      const sky = g.createLinearGradient(0, 0, 0, 28); sky.addColorStop(0, '#9fd6f0'); sky.addColorStop(1, '#d6f0fa');
+      g.fillStyle = sky; g.fillRect(0, 0, W, 28);
+      g.fillStyle = '#ffffff'; for (let x = 0; x < W; x += 36) g.fillRect(x, 0, 2, 28);
+      g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(0, 13, W, 1.5);
+      g.fillStyle = Z.trim; g.fillRect(0, 28, W, 10); g.fillStyle = '#f7f3ea'; g.fillRect(0, 28, W, 2.5);
+      drawDoor(g, false);
+      shape(g, '#fffaf0', p => p.roundRect(146, 3, 120, 21, 10.5), { cel: false });
+      text(g, 'FOOD COURT ATRIUM', 206, 14, { size: 9, col: '#2f6f52' });
+      [[92, 0], [118, 1], [300, 0], [332, 1]].forEach(([x, k]) => { // hanging ferns
+        g.strokeStyle = '#7d8794'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 8); g.stroke();
+        shape(g, '#c1693c', p => p.roundRect(x - 5, 8, 10, 6, 2), { cel: false, lw: 1 });
+        g.fillStyle = k ? '#3f9b5a' : '#57b36d';
+        for (let i = -2; i <= 2; i++) { g.beginPath(); g.ellipse(x + i * 3, 16 + Math.abs(i) * 1.5, 1.6, 5, i * 0.3, 0, Math.PI * 2); g.fill(); }
+      });
+    } else {
       g.save(); g.globalAlpha = 0.25; g.strokeStyle = '#ffffff'; g.lineWidth = 2;
       for (let x = -10; x < W; x += 30) { g.beginPath(); g.moveTo(x, 13); g.quadraticCurveTo(x + 7.5, 8, x + 15, 13); g.quadraticCurveTo(x + 22.5, 18, x + 30, 13); g.stroke(); }
       g.restore();
-      g.fillStyle = '#1f3a66'; g.fillRect(0, 28, W, 10);
-      g.fillStyle = '#f7f3ea'; g.fillRect(0, 28, W, 2.5);
-      g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, 38, W, 3);
-      // door (mall entrance)
-      shape(g, '#cfd8e2', p => p.roundRect(4, -4, 50, 42, 3), { cel: false });
-      shape(g, '#8fd3f4', p => p.roundRect(8, 0, 20, 36, 2), { cel: false, lw: 1.1 });
-      shape(g, '#8fd3f4', p => p.roundRect(30, 0, 20, 36, 2), { cel: false, lw: 1.1 });
-      shine(g, 14, 10, 2, 7, 0.5); shine(g, 36, 10, 2, 7, 0.5);
-      rr(g, 24, 16, 2, 8, 1, '#7d8794'); rr(g, 32, 16, 2, 8, 1, '#7d8794');
-      // sign (the big marquee above takes the name on tall screens)
-      shape(g, P.cream, p => p.roundRect(152, 3, 108, 21, 10.5), { cel: false });
-      if (marquee) text(g, 'EST. 1985 ★ MALL LEVEL 1', 206, 14, { size: 7.5, col: '#5a6b8c' });
-      else text(g, 'SCOOPS AHOY', 206, 14, { size: 11.5, col: P.red });
+      g.fillStyle = Z.trim; g.fillRect(0, 28, W, 10);
+      g.fillStyle = reno.tile ? '#e2b43c' : '#f7f3ea'; g.fillRect(0, 28, W, 2.5); // Ch. 1 brass trim
+      if (reno.lights) { // Ch. 6: the alphabet, painted along the trim
+        const ab = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        for (let i = 0; i < 26; i++) text(g, ab[i], 62 + i * 11.4, 34, { size: 5.6, w: 900, col: ['#ffd23f', '#ff8fa3', '#8fe3f4', '#b5ff3c'][i % 4] });
+      }
+      drawDoor(g, false);
+      if (reno.marquee && !slot(g, 'reno.marquee', 152, 3)) { // Ch. 3: neon anchor + menu marquee (glow drawn live)
+        shape(g, '#141a33', p => p.roundRect(152, 3, 108, 21, 6), { cel: false, ol: '#e2b43c', lw: 1.4 });
+        text(g, marquee ? 'FLOATS ★ SUNDAES ★ MALTS' : 'SCOOPS AHOY', 214, 14, { size: marquee ? 6.2 : 9.5, col: '#5a2a45' });
+        drawAnchor(g, 165, 13.5, '#2c3a5a');
+      } else if (!reno.marquee) {
+        shape(g, P.cream, p => p.roundRect(152, 3, 108, 21, 10.5), { cel: false });
+        if (marquee) text(g, 'EST. 1985 ★ MALL LEVEL 1', 206, 14, { size: 7.5, col: '#5a6b8c' });
+        else text(g, 'SCOOPS AHOY', 206, 14, { size: 11.5, col: P.red });
+      }
       if (decor.portholes) [80, 116].forEach(px => { if (slot(g, 'decor.portholes', px, 14)) return; shape(g, '#d4a72c', p => p.arc(px, 14, 11, 0, Math.PI * 2), { cel: false }); shape(g, '#5fb7d6', p => p.arc(px, 14, 7.5, 0, Math.PI * 2), { cel: false, lw: 1 }); shine(g, px - 2.5, 11.5, 2.6, 1.3, 0.6); });
       if (decor.wheel && !slot(g, 'decor.wheel', 137, 15)) {
         g.strokeStyle = '#8a5a3c'; g.lineWidth = 2.2; g.lineCap = 'round';
@@ -831,34 +1082,113 @@
         g.fillStyle = '#e9c46a'; g.fillRect(300, 21, 54, 4);
         g.fillStyle = '#2d6a4f'; [306, 346].forEach(x => { g.beginPath(); g.moveTo(x, 22); g.quadraticCurveTo(x - 3, 13, x + 1, 8); g.quadraticCurveTo(x + 2, 15, x + 3, 22); g.fill(); });
       }
-      if (decor.palms && !slot(g, 'decor.palms', 32, 298)) {
-        g.strokeStyle = '#8a5a3c'; g.lineWidth = 2; g.beginPath(); g.moveTo(31, 290); g.quadraticCurveTo(29, 272, 32, 262); g.stroke();
-        g.fillStyle = '#4caf50';
-        [-2.2, -1.4, -0.5, 0.4, 1.2].forEach(a => { g.save(); g.translate(32, 262); g.rotate(a); g.beginPath(); g.ellipse(10, 0, 11, 3, 0.25, 0, Math.PI * 2); g.fill(); g.restore(); });
-        shape(g, '#c1693c', p => { p.moveTo(23, 286); p.lineTo(41, 286); p.lineTo(38, 298); p.lineTo(26, 298); p.closePath(); }, {});
-      }
-      // pass counter
-      const ct = SA.LAYOUT.counter;
-      shape(g, '#e0524f', p => p.roundRect(ct.x, ct.y + 9, ct.w + 4, ct.h - 9, 2), { sx: 0, sy: 3 });
-      g.fillStyle = 'rgba(255,255,255,0.85)'; for (let x = ct.x + 8; x < ct.x + ct.w; x += 16) g.fillRect(x, ct.y + 13, 8, ct.h - 17);
-      shape(g, '#f7f3ea', p => p.roundRect(ct.x - 2, ct.y, ct.w + 6, 11, 4), { cel: false });
-      shape(g, '#cfd8e2', p => p.roundRect(ct.x - 2, ct.y + 9, ct.w + 6, 4, 2), { cel: false, lw: 1 });
-      const ps = SA.LAYOUT.pass;
-      rr(g, ps.x + ps.w / 2 - 24, ct.y + 33, 48, 12, 6, P.navy);
-      text(g, 'PICK UP', ps.x + ps.w / 2, ct.y + 39.5, { size: 7.5, col: '#fff' });
-      for (let i = 0; i < ps.slots; i++) { g.fillStyle = 'rgba(0,0,0,0.08)'; g.beginPath(); g.ellipse(ps.x + i * ps.slotW + ps.slotW / 2, ct.y + 6, 12, 3, 0, 0, Math.PI * 2); g.fill(); }
-      // dish tub
-      const d = SA.LAYOUT.dish;
-      shape(g, '#8d99ae', p => { p.moveTo(d.x + 6, d.y - 4); p.lineTo(d.x + d.w - 6, d.y - 4); p.lineTo(d.x + d.w - 9, d.y + 8); p.lineTo(d.x + 9, d.y + 8); p.closePath(); });
-      rr(g, d.x + 7, d.y + 33, 38, 12, 6, P.navy);
-      text(g, 'DISHES', d.x + d.w / 2 + 1, d.y + 39.5, { size: 7, col: '#fff' });
-    });
+    }
+    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, 38, W, 3);
+  }
+
+  function drawAnchor(g, x, y, col, lw) {
+    g.save(); g.strokeStyle = col; g.lineWidth = lw || 1.6; g.lineCap = 'round';
+    g.beginPath(); g.arc(x, y - 6, 1.8, 0, Math.PI * 2); g.moveTo(x, y - 4.2); g.lineTo(x, y + 6);
+    g.moveTo(x - 3.5, y - 2); g.lineTo(x + 3.5, y - 2);
+    g.moveTo(x - 5.5, y + 2); g.quadraticCurveTo(x - 4.5, y + 7, x, y + 6.5); g.quadraticCurveTo(x + 4.5, y + 7, x + 5.5, y + 2); g.stroke();
+    g.restore();
+  }
+
+  // the pick-up counter: 5 pass slots, or 4 plus the float tray once the fountain is in
+  function drawCounter(g, look, reno) {
+    const ct = SA.LAYOUT.counter, ps = SA.LAYOUT.pass;
+    const slots = look.fountain ? 4 : ps.slots, pw = slots * ps.slotW;
+    shape(g, '#e0524f', p => p.roundRect(ct.x, ct.y + 9, ct.w + 4, ct.h - 9, 2), { sx: 0, sy: 3 });
+    g.fillStyle = 'rgba(255,255,255,0.85)'; for (let x = ct.x + 8; x < ct.x + ct.w; x += 16) g.fillRect(x, ct.y + 13, 8, ct.h - 17);
+    shape(g, '#f7f3ea', p => p.roundRect(ct.x - 2, ct.y, ct.w + 6, 11, 4), { cel: false });
+    if (reno.tile) { shape(g, '#e2b43c', p => p.roundRect(ct.x - 2, ct.y + 9, ct.w + 6, 4, 2), { cel: false, lw: 1 }); shine(g, ct.x + 40, ct.y + 10.5, 18, 0.8, 0.7); }
+    else shape(g, '#cfd8e2', p => p.roundRect(ct.x - 2, ct.y + 9, ct.w + 6, 4, 2), { cel: false, lw: 1 });
+    rr(g, ps.x + pw / 2 - 24, ct.y + 33, 48, 12, 6, P.navy);
+    text(g, 'PICK UP', ps.x + pw / 2, ct.y + 39.5, { size: 7.5, col: '#fff' });
+    for (let i = 0; i < slots; i++) { g.fillStyle = 'rgba(0,0,0,0.08)'; g.beginPath(); g.ellipse(ps.x + i * ps.slotW + ps.slotW / 2, ct.y + 6, 12, 3, 0, 0, Math.PI * 2); g.fill(); }
+    const d = SA.LAYOUT.dish;
+    shape(g, '#8d99ae', p => { p.moveTo(d.x + 6, d.y - 4); p.lineTo(d.x + d.w - 6, d.y - 4); p.lineTo(d.x + d.w - 9, d.y + 8); p.lineTo(d.x + 9, d.y + 8); p.closePath(); });
+    rr(g, d.x + 7, d.y + 33, 38, 12, 6, P.navy);
+    text(g, 'DISHES', d.x + d.w / 2 + 1, d.y + 39.5, { size: 7, col: '#fff' });
+  }
+  function drawFloatTray(g, look) {
+    const f = SA.LAYOUT.floats, cx = f.x + f.w / 2;
+    if (!slot(g, 'floats.tray', cx, f.y + 6)) {
+      shape(g, '#dfe7ef', p => p.roundRect(f.x + 1, f.y + 1, f.w - 2, 10, 3), { cel: false, lw: 1.1 });
+      g.strokeStyle = '#9aa8b8'; g.lineWidth = 0.9;
+      for (let x = f.x + 5; x < f.x + f.w - 3; x += 3.5) { g.beginPath(); g.moveTo(x, f.y + 3); g.lineTo(x, f.y + 9); g.stroke(); }
+      if (look.spouts) [cx - 8, cx + 8].forEach(x => { g.fillStyle = 'rgba(0,0,0,0.1)'; g.beginPath(); g.ellipse(x, f.y + 6, 6, 2, 0, 0, Math.PI * 2); g.fill(); });
+    }
+    rr(g, f.x + 1, f.y + 33, f.w - 2, 12, 6, '#2f6f8f');
+    text(g, 'FLOATS', cx, f.y + 39.5, { size: 6.5, col: '#fff' });
+  }
+
+  // bottom-left corner: Ch. 5 arcade cabinet, Ch. 4 jukebox, potted palms
+  function drawCorner(g, decor, reno) {
+    if (reno.cabinet && !slot(g, 'reno.cabinet', 13, 298)) {
+      shape(g, '#5a189a', p => { p.moveTo(2, 298); p.lineTo(2, 240); p.lineTo(6, 232); p.lineTo(24, 232); p.lineTo(24, 298); p.closePath(); }, {});
+      shape(g, '#ff4fa3', p => p.roundRect(4, 233, 18, 7, 2), { cel: false, lw: 0.9 });
+      text(g, 'PALACE', 13, 236.8, { size: 4.6, w: 900, col: '#fff' });
+      g.fillStyle = '#0b0b18'; g.fillRect(5, 243, 16, 15);
+      shape(g, '#3a0f6a', p => { p.moveTo(2, 262); p.lineTo(24, 262); p.lineTo(24, 270); p.lineTo(2, 270); p.closePath(); }, { cel: false, lw: 1 });
+      rr(g, 7, 263.5, 1.6, 4, 0.8, '#adb5bd'); shape(g, '#e63946', p => p.arc(7.8, 263.5, 1.8, 0, Math.PI * 2), { cel: false, lw: 0.7 });
+      shape(g, '#ffd23f', p => p.arc(15, 266, 1.5, 0, Math.PI * 2), { cel: false, lw: 0.7 }); shape(g, '#3cf0ff', p => p.arc(19.5, 266, 1.5, 0, Math.PI * 2), { cel: false, lw: 0.7 });
+      g.fillStyle = '#ffd23f'; g.fillRect(11, 280, 4, 6);
+    }
+    if (reno.juke && !slot(g, 'reno.jukebox', 35, 298)) {
+      shape(g, '#8a4b2a', p => { p.moveTo(25, 298); p.lineTo(25, 252); p.arc(35, 252, 10, Math.PI, 0); p.lineTo(45, 298); p.closePath(); }, {});
+      shape(g, '#2e1a3a', p => { p.moveTo(28, 260); p.lineTo(28, 253); p.arc(35, 253, 7, Math.PI, 0); p.lineTo(42, 260); p.closePath(); }, { cel: false, lw: 1 });
+      shape(g, '#cfd8e2', p => p.roundRect(28, 264, 14, 8, 2), { cel: false, lw: 0.9 });
+      g.strokeStyle = '#6b3a20'; g.lineWidth = 1; for (let y = 276; y < 296; y += 3.5) { g.beginPath(); g.moveTo(28, y); g.lineTo(42, y); g.stroke(); }
+    }
+    if (decor.palms && !slot(g, 'decor.palms', reno.juke ? 53 : 32, 298)) {
+      const px = reno.juke ? 53 : 32;
+      g.strokeStyle = '#8a5a3c'; g.lineWidth = 2; g.beginPath(); g.moveTo(px - 1, 290); g.quadraticCurveTo(px - 3, 272, px, 262); g.stroke();
+      g.fillStyle = '#4caf50';
+      [-2.2, -1.4, -0.5, 0.4, 1.2].forEach(a => { g.save(); g.translate(px, 262); g.rotate(a); g.beginPath(); g.ellipse(10, 0, 11, 3, 0.25, 0, Math.PI * 2); g.fill(); g.restore(); });
+      shape(g, '#c1693c', p => { p.moveTo(px - 9, 286); p.lineTo(px + 9, 286); p.lineTo(px + 6, 298); p.lineTo(px - 6, 298); p.closePath(); }, {});
+    }
+  }
+
+  // host podium by the door, velvet-rope posts along the line, and the sample tray
+  function drawPodium(g, look) {
+    const pd = SA.LAYOUT.podium;
+    for (let y = 92; y <= 228; y += 44) { // rope swags between brass posts, beside the line
+      if (y + 44 <= 228 + 1) { g.strokeStyle = '#b5202e'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(57, y - 12); g.quadraticCurveTo(59.5, y + 10, 57, y + 32); g.stroke(); }
+    }
+    for (let y = 92; y <= 236; y += 44) if (!slot(g, 'rope.post', 57, y)) {
+      shape(g, '#d4a72c', p => p.roundRect(55.8, y - 13, 2.4, 13, 1), { cel: false, lw: 0.8 });
+      shape(g, '#ffd23f', p => p.arc(57, y - 14, 2, 0, Math.PI * 2), { cel: false, lw: 0.8 });
+      shape(g, '#d4a72c', p => p.ellipse(57, y, 3.4, 1.2, 0, 0, Math.PI * 2), { cel: false, lw: 0.8 });
+    }
+    if (!slot(g, 'podium', pd.x, pd.y)) {
+      shape(g, '#7a4f36', p => { p.moveTo(pd.x - 5, pd.y); p.lineTo(pd.x - 4, pd.y - 16); p.lineTo(pd.x + 4, pd.y - 16); p.lineTo(pd.x + 5, pd.y); p.closePath(); }, {});
+      shape(g, '#9c6a4a', p => { p.moveTo(pd.x - 7, pd.y - 15); p.lineTo(pd.x + 7, pd.y - 19); p.lineTo(pd.x + 7, pd.y - 16); p.lineTo(pd.x - 7, pd.y - 12); p.closePath(); }, { cel: false, lw: 1 });
+      shape(g, '#e2b43c', p => p.roundRect(pd.x - 5, pd.y - 9, 10, 2, 1), { cel: false, lw: 0.6 });
+      shape(g, '#ffd23f', p => { p.arc(pd.x - 2, pd.y - 19, 2.6, Math.PI, 0); p.closePath(); }, { cel: false, lw: 0.8 });
+    }
+    if (look.samples && !slot(g, 'samples.tray', pd.x + 3, pd.y - 19)) {
+      shape(g, '#cfd8e2', p => p.ellipse(pd.x + 3.5, pd.y - 19.5, 4.5, 1.3, 0, 0, Math.PI * 2), { cel: false, lw: 0.7 });
+      [[1.5, '#f8a3c6'], [5.5, '#7c4528']].forEach(([dx, c]) => { shape(g, '#e3a556', p => { p.moveTo(pd.x + dx - 1.2, pd.y - 20.5); p.lineTo(pd.x + dx + 1.2, pd.y - 20.5); p.lineTo(pd.x + dx, pd.y - 17.5); p.closePath(); }, { cel: false, lw: 0.5 }); shape(g, c, p => p.arc(pd.x + dx, pd.y - 21.6, 1.3, 0, Math.PI * 2), { cel: false, lw: 0.5 }); });
+    }
+  }
+
+  // Ch. 6: string lights over the back wall, with VIP Regular polaroids hanging from them
+  const LIGHT_X = []; for (let x = 6; x < 360; x += 12) LIGHT_X.push(x);
+  function lightY(x) { const seg = 60, u = ((x % seg) + seg) % seg / seg; return 3 + Math.sin(u * Math.PI) * 5; }
+  const POLAROID_X = [66, 98, 146, 268, 300, 330, 352];
+  function drawStringLights(g, vip) {
+    g.strokeStyle = '#3a3a3a'; g.lineWidth = 0.8; g.beginPath();
+    for (let x = 0; x <= SA.W; x += 3) { const y = lightY(x); if (x === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+    g.stroke();
+    LIGHT_X.forEach((x, i) => { const y = lightY(x) + 2; g.fillStyle = '#6b6b6b'; g.fillRect(x - 0.8, y - 2, 1.6, 1.6); shape(g, ['#ffe08a', '#ffb3c1', '#a8f0ff', '#d4ff9e'][i % 4], p => p.ellipse(x, y + 1, 1.6, 2.2, 0, 0, Math.PI * 2), { cel: false, lw: 0.6 }); });
+    vip.slice(0, POLAROID_X.length).forEach((t, i) => { const x = POLAROID_X[i]; g.save(); g.translate(x, lightY(x) + 1); g.rotate((i % 2 ? 1 : -1) * 0.12); drawPolaroid(g, t); g.restore(); });
   }
 
   // Shop front above the parlor on tall screens: mall wall, marquee sign, striped awning.
-  function drawFacade(g, extra) {
-    const W = SA.W;
-    const wg = g.createLinearGradient(0, -extra, 0, 0); wg.addColorStop(0, '#e9dcf5'); wg.addColorStop(1, '#d9c8ec');
+  function drawFacade(g, extra, Z) {
+    const W = SA.W, fc = (Z && Z.facade) || ['#e9dcf5', '#d9c8ec'];
+    const wg = g.createLinearGradient(0, -extra, 0, 0); wg.addColorStop(0, fc[0]); wg.addColorStop(1, fc[1]);
     g.fillStyle = wg; g.fillRect(0, -extra, W, extra);
     g.save(); g.globalAlpha = 0.35; g.strokeStyle = '#ffffff'; g.lineWidth = 1;
     for (let x = 30; x < W; x += 60) { g.beginPath(); g.moveTo(x, -extra); g.lineTo(x, 0); g.stroke(); }
@@ -897,8 +1227,34 @@
     }
   }
 
-  function kitchenBG() {
-    return bgSprite('kitchen' + SA.KITCHEN_H, SA.W, SA.KITCHEN_H, 0, 0, g => {
+  // Chrome soda fountain in the kitchen's right column (static body; the glass is drawn live).
+  function drawFountainBody(g, look) {
+    const B = SA.FOUNTAIN_BOX;
+    if (slot(g, 'fountain', B.x, B.y)) return;
+    const x0 = B.x + 2, x1 = B.x + B.w - 2, y0 = B.y + 2, y1 = B.y + B.h - 4;
+    shape(g, '#cfd8e2', p => p.roundRect(x0, y0, x1 - x0, y1 - y0, 8), { sx: 2.5, sy: 0 });
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(x0 + 5, y0 + 18, 3, y1 - y0 - 30);
+    shape(g, '#fff4e2', p => p.roundRect(x0 + 3, y0 + 3, x1 - x0 - 6, 14, 6), { cel: false, lw: 1.1 });
+    text(g, 'SODA', (x0 + x1) / 2, y0 + 10.5, { size: 9, w: 900, col: '#e0524f' });
+    ['rootbeer', 'cola', 'malt'].forEach((id, i) => {
+      const hx = x0 + 10 + i * 16, open = id !== 'malt' || look.malt, col = open ? SA.ING[id].col : '#9aa5b1';
+      shape(g, '#7d8794', p => p.roundRect(hx - 1, y0 + 20, 2, 10, 1), { cel: false, lw: 0.8 });
+      shape(g, col, p => p.roundRect(hx - 3.2, y0 + 18, 6.4, 8, 3), { lw: 1 });
+      shape(g, '#e9eef3', p => p.roundRect(hx - 2.6, y0 + 31, 5.2, 4, 1.5), { cel: false, lw: 0.9 });
+      if (!open) { g.strokeStyle = OL; g.lineWidth = 0.8; g.beginPath(); g.arc(hx, y0 + 21, 1.4, Math.PI, 0); g.stroke(); rr(g, hx - 1.8, y0 + 21, 3.6, 2.6, 0.6, OL); }
+    });
+    if (look.carb) { // Auto-Carbonator tank
+      shape(g, '#8fb8d6', p => p.roundRect(x1 - 9, y0 + 42, 7, 26, 3.5), { cel: false, lw: 1 });
+      text(g, 'CO2', x1 - 5.5, y0 + 55, { size: 3.8, w: 900, col: '#1d3557' });
+    }
+    shape(g, '#7d8794', p => p.roundRect(x0 + 4, y1 - 9, x1 - x0 - 8, 6, 2), { cel: false, lw: 1 });
+    g.strokeStyle = '#4a5260'; g.lineWidth = 0.8; for (let x = x0 + 7; x < x1 - 5; x += 3) { g.beginPath(); g.moveTo(x, y1 - 8); g.lineTo(x, y1 - 4); g.stroke(); }
+  }
+
+  function kitchenBG(look) {
+    look = look || {};
+    const fkey = look.fountain ? 'F' + (look.malt ? 'm' : '') + (look.carb ? 'c' : '') : '';
+    return bgSprite('kitchen' + SA.KITCHEN_H + fkey, SA.W, SA.KITCHEN_H, 0, 0, g => {
       if (slot(g, 'bg.kitchen', 0, 0)) return;
       const K = SA.KITCHEN, W = SA.W;
       // rail
@@ -916,11 +1272,14 @@
       for (let x = 0; x < W; x += 24) { g.beginPath(); g.moveTo(x + 0.5, K.beltTop); g.lineTo(x + 0.5, K.beltY - 16); g.stroke(); }
       for (let y = K.beltTop + 20; y < K.beltY - 16; y += 20) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); }
       g.restore();
-      // pass hatch at the end of the belt
-      shape(g, '#2f6f8f', p => p.roundRect(K.passX + 4, K.beltTop + 6, W - K.passX - 8, 50, 8), { cel: false });
-      g.fillStyle = '#1d4d66'; g.beginPath(); g.roundRect(K.passX + 10, K.beltTop + 30, W - K.passX - 20, 22, 4); g.fill();
-      text(g, 'TO THE', K.passX + W / 2 - K.passX / 2, K.beltTop + 14, { size: 7, col: '#cfe8f5' });
-      text(g, 'PASS ▲', K.passX + W / 2 - K.passX / 2, K.beltTop + 23, { size: 9, col: '#fff' });
+      // pass hatch at the end of the belt (the soda fountain takes this spot once it's in)
+      if (look.fountain) drawFountainBody(g, look);
+      else {
+        shape(g, '#2f6f8f', p => p.roundRect(K.passX + 4, K.beltTop + 6, W - K.passX - 8, 50, 8), { cel: false });
+        g.fillStyle = '#1d4d66'; g.beginPath(); g.roundRect(K.passX + 10, K.beltTop + 30, W - K.passX - 20, 22, 4); g.fill();
+        text(g, 'TO THE', K.passX + W / 2 - K.passX / 2, K.beltTop + 14, { size: 7, col: '#cfe8f5' });
+        text(g, 'PASS ▲', K.passX + W / 2 - K.passX / 2, K.beltTop + 23, { size: 9, col: '#fff' });
+      }
       // thumb bar
       const bg = g.createLinearGradient(0, K.barY, 0, SA.KITCHEN_H); bg.addColorStop(0, P.navy2); bg.addColorStop(1, '#17223f');
       g.fillStyle = bg; g.fillRect(0, K.barY, W, SA.KITCHEN_H - K.barY);
@@ -932,7 +1291,7 @@
     P, FONT, lt, dk, mix, shape, shine, text, measure, rr, setScale, get px() { return PX; },
     SLOTS, loadSlots, slot, hasSlot,
     buildSprite, drawBuild, iconSprite, coasterSprite, recipeKey,
-    drawPerson, drawServer, serverLook, personPose,
+    drawPerson, drawServer, serverLook, personPose, drawGlass, polaroidSprite, drawAnchor, LIGHT_X, lightY,
     boothBack, boothFront, tableTop, seatX, tableSpot, drawHandsOnTable, drawDirty,
     drawHearts, drawBubble, drawStatic, floorBG, kitchenBG, blit, sprite,
     clearCaches() { cache.clear(); bgCache.clear(); },

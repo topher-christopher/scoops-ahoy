@@ -1,5 +1,5 @@
 // Offline support: network first (so updates show up right away), cached copy when offline.
-const CACHE = 'scoops-ahoy-v3';
+const CACHE = 'scoops-ahoy-v4';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './css/style.css', './art/manifest.js',
   './js/data.js', './js/save.js', './js/audio.js', './js/art.js', './js/belt.js', './js/shift.js',

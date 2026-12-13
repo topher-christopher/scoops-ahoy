@@ -43,6 +43,8 @@ scoop, and the same parts appear on the belt, tickets, recipe strip, pass and ta
 | `crust` | 40 × 16 | 120 × 48 | 20, 12 = centre of the crust top | Secret-menu dessert pizza base |
 | `pizzasauce.chocsauce`, `pizzasauce.strawpuree` | 32 × 12 | 96 × 36 | 16, 7 | Sauce layer on the crust |
 | `coaster` | 40 × 14 | 120 × 42 | centre | Empty coaster riding the belt |
+| `glass.empty` | 22 × 32 | 66 × 96 | bottom centre of the foot | Frosted fountain glass. The scoop sits on the rim, 28 units up |
+| `glass.rootbeer`, `glass.cola`, `glass.malt` | 22 × 32 | 66 × 96 | bottom centre of the foot | A filled glass without its scoop (the scoop slot is drawn on top, plus a striped straw) |
 
 ## People
 
@@ -56,6 +58,7 @@ every guest of that type uses your images.
 | `guest.<type>.hand` | 52 × 64 | 156 × 192 | 26, 52 | Seated with a hand up (ready to order) |
 | `server.stand` | 52 × 76 | 156 × 228 | 26, 74 | Your sailor |
 | `server.walk` | 52 × 76 | 156 × 228 | 26, 74 | Alternates with `.stand` while walking. Your PNGs replace every uniform from the shop, since uniforms recolour the drawn sailor |
+| `polaroid` | 14 × 17 | 42 × 51 | 7, 0 (the clip at the top) | Frame for a VIP Regular polaroid on the string lights; the face is still drawn inside it |
 
 `<type>` is one of `shopper`, `kid`, `couple`, `insider`, `security`, `teens` or `critic`. Kids
 are drawn at 86% size.
@@ -70,6 +73,9 @@ are drawn at 86% size.
 | `bg.floor` | 360 × 300 | 1080 × 900 | top-left | The whole parlor floor: back-wall strip (top 38), open floor, pick-up counter (bottom 48) |
 | `bg.wall` | 360 × 160 | 1080 × 480 | bottom-left | Shop front above the floor on tall phones. Only the bottom part shows on shorter phones, so keep key details low |
 | `bg.kitchen` | 360 × 310 | 1080 × 930 | top-left | Ticket rail (0–82), recipe strip (82–110), belt backsplash (110–214), thumb bar (214–310; on tall phones the thumb bar grows, so paint extra at the bottom) |
+| `bg.floor.arcade`, `bg.floor.atrium` | 360 × 300 | 1080 × 900 | top-left | Same as `bg.floor`, for the Palace Arcade Snack Kiosk and the Food Court Atrium |
+| `fountain` | 56 × 98 | 168 × 294 | top-left (kitchen x 302, y 112) | The chrome soda fountain in the kitchen's right column: taps along the top, drip tray at the bottom. The glass is drawn on top, 12 units above the bottom |
+| `floats.tray` | 34 × 20 | 102 × 60 | centre | The float tray at the end of the pick-up counter |
 
 If you replace a background, the booth letters, counter labels and button labels are still drawn
 on top by the game.
@@ -78,17 +84,32 @@ on top by the game.
 
 | Slot | Box | PNG at 3× | Anchor | Notes |
 |---|---|---|---|---|
-| `icon.<ingredient>` | 32 × 32 | 96 × 96 | centre | Thumb-bar and recipe-strip icon. Ingredient ids: `cone cup boat butterscotch chocolate strawberry mint jubilee fudge caramel whip cherry sprinkles oreo chocsauce strawpuree` |
-| `icon.trash` | 32 × 32 | 96 × 96 | centre | Trash button |
+| `icon.<ingredient>` | 32 × 32 | 96 × 96 | centre | Thumb-bar and recipe-strip icon. Ingredient ids: `cone cup boat butterscotch chocolate strawberry mint jubilee fudge caramel whip cherry sprinkles oreo chocsauce strawpuree rootbeer cola malt` |
+| `icon.trash`, `icon.dump`, `icon.glass` | 32 × 32 | 96 × 96 | centre | Trash button; fountain-mode DUMP button; the glass chip on the float recipe strip |
 | `decor.portholes` | 24 × 24 | 72 × 72 | centre | Drawn twice on the back wall |
 | `decor.wheel` | 28 × 28 | 84 × 84 | centre | Back wall |
 | `decor.lifering` | 26 × 26 | 78 × 78 | centre | Back wall |
 | `decor.aquarium` | 58 × 25 | 174 × 75 | top-left | Back wall, right end (replaces the animated fish too) |
 | `decor.neon` | 38 × 14 | 114 × 42 | centre | Over the door |
 | `decor.palms` | 40 × 44 | 120 × 132 | bottom centre of the pot | Bottom-left corner |
-| `decor.arcade` | 22 × 54 | 66 × 162 | top-left | Bottom-left corner |
 | `decor.disco` | 14 × 14 | 42 × 42 | centre | Hangs over the aisle |
 | `decor.floor` | 360 × 214 | 1080 × 642 | top-left | Floor-wax overlay; keep it subtle |
+| `podium` | 16 × 26 | 48 × 78 | bottom centre | Host podium beside the door |
+| `rope.post` | 6 × 16 | 18 × 48 | bottom centre | One velvet-rope post (drawn 4 times along the line; the red rope is drawn between them) |
+| `samples.tray` | 16 × 8 | 48 × 24 | bottom centre | Waffle-cone sample tray on the podium |
+
+## Renovations (main parlor)
+
+| Slot | Box | PNG at 3× | Anchor | Notes |
+|---|---|---|---|---|
+| `reno.tile` | 360 × 214 | 1080 × 642 | top-left | Chapter 1 tile over the open floor. Keep it calm and low-contrast |
+| `reno.marquee` | 108 × 21 | 324 × 63 | top-left (x 152, y 3) | Chapter 3 neon sign that replaces the cream wall sign (also turns off the drawn neon glow) |
+| `reno.jukebox` | 22 × 60 | 66 × 180 | bottom centre | Chapter 4 jukebox, bottom-left corner (x 35) |
+| `reno.cabinet` | 24 × 66 | 72 × 198 | bottom centre | Chapter 5 Palace Arcade cabinet, bottom-left corner (x 13) |
+
+The Chapter 6 string lights and polaroids are drawn on top of `bg.floor`, so they still show if
+you replace it. The Chapter 2 vinyl and velvet are part of the placeholder booth, so a
+`booth.back` / `corner.back` PNG replaces them.
 
 ## Not covered by slots (yet)
 

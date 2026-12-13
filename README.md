@@ -12,6 +12,24 @@ your tips on gear, menu licenses and decor.
   grow your combo (up to 2.5x).
 - **Secret Menu:** at Senior Cone Artist the brass switch puts cookie-dough crusts on the belt
   for dessert pizzas.
+- **Chrome Soda Fountain** (Junior Scooper): guests ask for floats, especially with big orders
+  or when they get impatient. Tap the fountain, drop their scoop, pull their soda tap (Root Beer,
+  Cherry Cola, and Sweet Cream Malt from Senior Cone Artist), then carry the float from the tray
+  at the end of the counter. A float restores +2♥ (malts +2.5♥) and tips +$5 (+$7).
+- **Mall locations:** pick where you clock in on the time card. The Main Parlor; the Palace Arcade
+  Snack Kiosk (Cone Specialist: quick orders, crowds of Arcade Kids, +15% speed tips); the Food
+  Court Atrium (Assistant Shift Lead: two 4-top booths and cinema let-outs). The After-Hours Rift
+  (Shift Supervisor) adds telekinesis: +2 carry slots, and tables bus themselves as you pass.
+- **Host podium:** a velvet rope slows the line's patience loss, and a sample tray refills
+  everyone's hearts once per rush wave.
+- **Renovations:** six chapters transform the main parlor, each with a before-and-after reveal,
+  a perk that works at every location, and a Starcourt Courier postcard for the breakroom
+  corkboard.
+- **Locker Room:** earned uniforms with perks (Roller-Skate Carhop, Vintage Soda Jerk, Neon
+  Mall-Rat Windbreaker, Golden Admiral Dress Whites), plus cosmetic uniforms from the shop.
+- **Loyalty punch cards:** every crowd type levels 1–10 as you serve them: +1 heart, +15% base
+  tips, a signature favorite order, then VIP Regular with a windfall and a polaroid on the Wall of
+  Regulars.
 - **Career:** 8 ranks, each gated by seniority **and** net career tips, then a **Performance
   Review** shift (★★ for Junior Scooper, ★★★ after; the bar drops to ★★ after 3 tries). Built for
   1–3 shifts a day: about 6 days to Junior Scooper and about 4 months to Admiral of Ahoy.
@@ -21,9 +39,9 @@ your tips on gear, menu licenses and decor.
   per scoop, three daily goals with tip bonuses, and a welcome-back bonus after 2+ days away.
 - **Regulars:** seven mall regulars get to know you as you play on back-to-back days. They
   order "the usual", wait longer and tip 25% more; a break only fades them slowly.
-- **Tip Jar Shop:** menu licenses, gear, decor, server uniforms and collectible locker pins,
-  priced against measured earnings so a typical player can buy each rank's items shortly before
-  the next promotion. The rotation adds Closing Sprints (every 4th shift), Weekend Mall Madness
+- **Tip Jar Shop:** menu licenses, gear, fountain and podium equipment, renovations, decor,
+  uniforms and collectible locker pins, priced against measured earnings so a typical player can
+  buy each rank's functional items shortly before the next promotion. The rotation adds Closing Sprints (every 4th shift), Weekend Mall Madness
   (every 7th, from Assistant Shift Lead) and an optional After-Hours Rift mode (from Shift
   Supervisor).
 - A tribute plaque, the receipt and the training manual honor Steve and Robin, the original
@@ -73,6 +91,9 @@ Progress saves in the browser (localStorage), separately on each device.
 | Toppings | Bottom buttons, second row | `Z` `X` `C` `V` |
 | Trash the active coaster | Swipe down on the belt, or TRASH | `Space` |
 | Secret Menu switch | The brass switch at the right of the recipe strip | `B` |
+| Soda fountain | Tap the chrome fountain right of the belt, then a scoop and a soda tap (tap it again to dump) | `F`, then `Q`–`T` and `A` `S` `D` |
+| Pick up / hand out a float | Tap it on the FLOATS tray, then tap the booth | |
+| Free samples for the line | The SAMPLES button over the line (once per rush wave) | `G` |
 | Pause | ⏸ top right | `Esc` / `P` |
 
 ## Project layout
@@ -85,14 +106,16 @@ icons/                home-screen icons
 css/style.css         hub, shop, paystub and overlay styling
 art/manifest.js       YOUR art: map slot names to PNG files
 art/README.md         every art slot with its size and anchor point
-js/data.js            ranks, menu, licenses, gear, decor, customers, shift types, screen layout
-js/save.js            career save, saved-up shifts, daily goals, regulars, reviews, shop
+js/data.js            ranks, menu, licenses, gear, fountain, podium, renovations, locations,
+                      uniforms, loyalty cards, decor, customers, shift types, screen layout
+js/save.js            career save, saved-up shifts, daily goals, regulars, loyalty, reviews, shop
 js/audio.js           procedural SFX and step-sequenced synth music
 js/art.js             cartoon placeholder art, sprite cache, art-slot loader
 js/belt.js            conveyor, coasters, build matching, secret-menu crusts
 js/shift.js           one shift: phases, spawning, parties, server tasks, tickets, tips, paystub
 js/render.js          portrait scene rendering and touch hit-testing
-js/ui.js              HTML screens: timecard, shop, career ladder, manual, settings, paystub
+js/ui.js              HTML screens: timecard, punch cards, corkboard, shop, career ladder, manual,
+                      settings, paystub
 js/sharecard.js       the shareable 1080x1350 shift card (Share / Save image / Copy as text)
 js/main.js            boot, game loop, screen fitting, input, haptics
 tools/devserver.py    static server; can also save dev screenshots, or serve to your phone

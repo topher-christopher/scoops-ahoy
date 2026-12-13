@@ -82,6 +82,61 @@
       ' Missing a day or two only fades them slowly.</p></section>';
   }
 
+  // one-time notes (e.g. a refund after an item moved to another part of the shop)
+  function noticeCard(C) {
+    const n = C.s.notices || [];
+    if (!n.length) return '';
+    return '<section class="notice">' + n.map(t => '<span>' + esc(t) + '</span>').join('') + '<button data-act="notice-ok">Got it</button></section>';
+  }
+
+  // Loyalty punch cards: one per crowd type, ten punches each
+  const PERK_LVS = () => [SA.LOYALTY.heartLv, SA.LOYALTY.tipLv, SA.LOYALTY.favLv, SA.LOYALTY.vipLv];
+  function punchPanel(C) {
+    const s = C.s, n = C.nextShiftNumber();
+    const cards = Object.keys(SA.CUSTOMERS).map(t => {
+      const T = SA.CUSTOMERS[t];
+      const met = (s.loyal[t] || 0) > 0 || (n >= T.shift && s.rank >= T.rank);
+      if (!met) return '<div class="punch locked"><div class="punch-top"><b>' + esc(T.name) + '</b><span>🔒</span></div><small>Starts coming in from shift #' + T.shift + (T.rank > 1 ? ' at ' + esc(SA.RANKS[T.rank - 1].title) : '') + '</small></div>';
+      const L = C.loyaltyInfo(t);
+      let holes = '';
+      for (let i = 1; i <= 10; i++) holes += '<i class="' + (i <= L.lv ? 'on' : '') + (PERK_LVS().indexOf(i) >= 0 ? ' perk' : '') + '"></i>';
+      const nextLv = PERK_LVS().find(v => v > L.lv);
+      let next = L.lv >= 10 ? '★ VIP Regular' : L.punches + ' / ' + L.next + ' served';
+      if (nextLv) {
+        let pk = C.loyaltyPerk(nextLv, t);
+        if (nextLv === SA.LOYALTY.favLv && !C.favReady(t)) pk += ' (once its ingredients are on your menu)';
+        next += ' · LV ' + nextLv + ': ' + pk;
+      }
+      return '<div class="punch' + (L.lv >= 10 ? ' vip' : '') + '"><div class="punch-top"><b>' + esc(T.name) + '</b><span>LV ' + L.lv + '</span></div>' +
+        '<div class="holes">' + holes + '</div><div class="goal-bar"><i style="width:' + (L.pct * 100).toFixed(1) + '%"></i></div><small>' + esc(next) + '</small></div>';
+    }).join('');
+    return '<section class="panel punches"><h3>LOYALTY PUNCH CARDS</h3>' +
+      '<p class="sub">Every crowd you serve fills its card. ★ marks a perk: LV 2 +1 heart · LV 4 +15% base tips · LV 6 their signature order (+$' + SA.LOYALTY.favBonus + ') · LV 10 a ' + $(SA.LOYALTY.windfall) + ' windfall and a polaroid.</p>' +
+      '<div class="punch-grid">' + cards + '</div></section>';
+  }
+
+  const polaroidImgs = {};
+  function polaroidImg(t) {
+    if (!polaroidImgs[t]) { try { polaroidImgs[t] = SA.Art.polaroidSprite(t, 3).cv.toDataURL('image/png'); } catch (e) { polaroidImgs[t] = ''; } }
+    return polaroidImgs[t];
+  }
+  function postcardHTML(r, i, big) {
+    return '<div class="postcard' + (big ? ' big' : '') + '" style="--rot:' + (big ? -1.5 : ((i % 3) - 1) * 2.2) + 'deg"><small>STARCOURT COURIER · CHAPTER ' + r.ch + (r.step ? '.' + r.step : '') + '</small>' +
+      '<b>' + esc(r.card.head) + '</b><span>' + esc(r.card.body) + '</span>' + (big ? '<div class="pc-perk"><b>New perk:</b> ' + esc(r.perk) + '</div>' : '') + '</div>';
+  }
+  // Breakroom corkboard: renovation postcards and the Wall of Regulars
+  function corkboard(C) {
+    const s = C.s, owned = SA.RENOS.filter(r => s.reno[r.id]), vips = C.vipTypes();
+    if (!owned.length && !vips.length) {
+      return '<section class="panel cork"><h3>BREAKROOM CORKBOARD</h3><p class="sub">Renovate the parlor from the Tip Jar Shop: every chapter pins a Starcourt Courier postcard up here, and crowds that reach VIP Regular pin their polaroids.</p></section>';
+    }
+    const pols = vips.map(t => '<figure class="pol"><img src="' + polaroidImg(t) + '" alt=""><figcaption>' + esc(SA.CUSTOMERS[t].name) + '</figcaption></figure>').join('');
+    return '<section class="panel cork"><h3>BREAKROOM CORKBOARD <span class="count">' + owned.length + ' / ' + SA.RENOS.length + ' postcards</span></h3>' +
+      '<div class="board">' + owned.map((r, i) => postcardHTML(r, i)).join('') + '</div>' +
+      (vips.length ? '<div class="wall-regs"><small>WALL OF REGULARS</small><div>' + pols + '</div>' + (s.reno.lights ? '' : '<p class="fine-dark">Finish Renovation Chapter 6 to hang these in the parlor too.</p>') + '</div>' : '') +
+      '</section>';
+  }
+
   function plaque() {
     return '<section class="plaque"><div class="plaque-in"><small>★ EMPLOYEES OF THE MONTH ★</small><b>Steve &amp; Robin</b>' +
       '<span>The original Scoops Ahoy crew. Every shift in this parlor is served in their honor.</span><i>Ahoy!</i></div></section>';
@@ -89,8 +144,9 @@
 
   // ---------------------------------------------------------------------------
   // The hub: employee badge, today's time card, goals, promotion progress, regulars, menu, history.
-  function hub() {
+  function hub(keepScroll) {
     const C = SA.Career, s = C.s;
+    const y0 = keepScroll ? root().scrollTop : 0;
     const r = C.rankInfo();
     const typeId = C.nextShiftType();
     const T = SA.SHIFT_TYPES[typeId];
@@ -120,8 +176,17 @@
       (ownedPins.length ? '<div class="badge-pins">' + ownedPins.map(p => '<i title="' + esc(p.name) + '">' + p.icon + '</i>').join('') + '<small>' + ownedPins.length + ' / ' + SA.PIN_LIST.length + ' PINS</small></div>' : '') +
       '</section>';
 
+    const zoneNow = C.shiftZone(), riftLock = typeId === 'rift';
+    const zones = '<div class="zones"><small>CLOCK-IN LOCATION</small><div class="zone-row">' + SA.ZONES.map(z => {
+      const open = s.rank >= z.rank;
+      return '<button class="zone' + (zoneNow.id === z.id ? ' on' : '') + '" data-act="zone" data-id="' + z.id + '"' + (!open || riftLock ? ' disabled' : '') + '>' +
+        '<i>' + z.icon + '</i><b>' + esc(z.short) + '</b>' + (open ? '' : '<small>🔒 ' + esc(SA.RANKS[z.rank - 1].short) + '</small>') + '</button>';
+    }).join('') + '</div><p class="zone-note">' + esc(riftLock ? 'After-Hours Rift shifts always run in the main parlor.' : zoneNow.blurb) + '</p></div>';
+    const u = C.uniformDef(), uimg = uniformImg(u.id);
+    const uniLine = '<div class="tc-uni">' + (uimg ? '<img src="' + uimg + '" alt="">' : '') + '<span><small>WEARING</small><b>' + esc(u.name) + '</b><em>' + esc(u.perkText || 'Cosmetic: no perk') + '</em></span>' +
+      '<button data-act="locker">Locker ▸</button></div>';
     const riftToggle = s.rank >= 6
-      ? '<label class="rift-toggle"><input type="checkbox" data-act="rift" ' + (s.riftMode ? 'checked' : '') + '><span><b>After-Hours Rift Mode</b><small>Upside-down shift · mystery shadow orders · 2.0× tips</small></span></label>'
+      ? '<label class="rift-toggle"><input type="checkbox" data-act="rift" ' + (s.riftMode ? 'checked' : '') + '><span><b>After-Hours Rift Mode</b><small>Upside-down shift · mystery shadow orders · 2.0× tips · telekinetic assist: +2 carry slots and tables bus themselves as you pass</small></span></label>'
       : '';
     const timecard =
       '<section class="timecard" id="timecard">' +
@@ -129,7 +194,7 @@
       '<div class="tc-head"><span>EMPLOYEE TIME CARD</span><span>' + d.day + ' · ' + d.md + '</span></div>' +
       '<div class="tc-shift"><small>NEXT UP · SHIFT #' + n + '</small><h2>' + esc(T.name) + '</h2></div>' +
       '<div class="tc-chips"><span>🕚 ' + SA.fmtClock(T.clock[0]) + ' – ' + SA.fmtClock(T.clock[1]) + '</span><span>⏱ ' + SA.fmtDur(T.len) + ' + Last Call</span></div>' +
-      '<p class="tc-note">' + esc(T.blurb) + '</p>' +
+      '<p class="tc-note">' + esc(T.blurb) + '</p>' + zones +
       '<div class="tc-today"><b>📅 ' + esc(theme.name) + '</b><span>' + esc(theme.blurb) + '</span></div>' +
       '<div class="tc-special"><i>★</i><span>Today\'s special: <b>' + esc(special.name) + '</b>. Pays double per scoop, and guests order it more.</span></div>' +
       (review ? '<div class="review"><b>⭐ PERFORMANCE REVIEW</b><span>Earn ' + '★'.repeat(review.need) + ' this shift to become <b>' + esc(review.title) + '</b>.</span>' +
@@ -137,7 +202,7 @@
       '<div class="sched ' + (sched ? 'ok' : 'cover') + '">' + (sched
         ? '<b>✓ SCHEDULED SHIFT · ' + left + ' AVAILABLE</b><span>Full seniority + $50 stipend. You get 2 a day, and unused ones save up (max ' + SA.SCHED_CAP + ').</span>'
         : '<b>COVER / OVERTIME SHIFT</b><span>Full tips, +0.25 seniority. 2 more scheduled shifts arrive tomorrow.</span>') + '</div>' +
-      riftToggle +
+      riftToggle + uniLine +
       '<button class="punch" data-act="punch">PUNCH IN ▸</button>' +
       '<div class="stamp" id="stamp">PUNCHED IN<br><span>' + SA.fmtClock(T.clock[0]) + '</span></div>' +
       '</section>';
@@ -177,8 +242,9 @@
     show(
       '<div class="screen hub">' +
       '<header class="brand">' + logo() + '<div class="tagline">STARCOURT MALL · EST. 1985</div></header>' +
-      welcomeCard(C) + badge + timecard + goalsPanel(C) + promo + regularsPanel(C) + nav + history + plaque() + dev +
+      welcomeCard(C) + noticeCard(C) + badge + timecard + goalsPanel(C) + promo + regularsPanel(C) + punchPanel(C) + corkboard(C) + nav + history + plaque() + dev +
       '</div>', 'hub-bg');
+    if (y0) root().scrollTop = y0;
   }
 
   // ---------------------------------------------------------------------------
@@ -190,8 +256,9 @@
     return uniformImgs[id];
   }
 
-  function shop(keepScroll) {
-    const s = SA.Career.s;
+  function shop(keepScroll, tab) {
+    const C = SA.Career, s = C.s;
+    if (tab) shopTab = tab;
     const y0 = keepScroll ? root().scrollTop : 0;
     const lockTag = r => '<span class="locked">🔒 ' + esc(SA.RANKS[r - 1].title) + '</span>';
     const buyBtn = (kind, id, cost) => '<button class="buy" data-act="buy" data-kind="' + kind + '" data-id="' + id + '" ' + (s.wallet < cost ? 'disabled' : '') + '>BUY ' + $(cost) + '</button>';
@@ -202,35 +269,64 @@
       else btn = buyBtn(kind, it.id, it.cost);
       return '<div class="card ' + (owned ? 'is-owned' : '') + (lockRank && s.rank < lockRank ? ' is-locked' : '') + '"><div class="card-top"><b>' + esc(it.name) + '</b>' + (extra || '') + '</div><p>' + esc(it.desc || '') + '</p>' + btn + '</div>';
     };
+    const nameOf = id => (SA.EQUIP.find(e => e.id === id) || SA.RENOS.find(r => r.id === id) || {}).name || id;
     let body = '';
     if (shopTab === 'gear') {
       body += '<h3>STARCOURT SUPPLY CATALOG <small>menu licenses add new ingredients and raise order values</small></h3><div class="cards">';
       for (const l of SA.LICENSES) body += card('license', Object.assign({ desc: l.cat + ' · ' + l.boost }, l), !!s.licenses[l.id], l.rank, '<span class="tag">' + esc(l.cat) + '</span>');
       body += '</div>';
+      const equipCards = group => SA.EQUIP.filter(e => e.group === group).map(e => {
+        const st = C.equipState(e.id);
+        const btn = st === 'owned' ? '<span class="owned">✓ OWNED</span>' : st === 'rank' ? lockTag(e.rank) : st === 'needs' ? '<span class="locked">Needs ' + esc(nameOf(e.needs)) + '</span>' : buyBtn('equip', e.id, e.cost);
+        return '<div class="card' + (st === 'owned' ? ' is-owned' : '') + (st === 'rank' || st === 'needs' ? ' is-locked' : '') + '"><div class="card-top"><b>' + esc(e.name) + '</b></div><p>' + esc(e.desc) + '</p>' + btn + '</div>';
+      }).join('');
+      const fOpen = s.rank >= SA.FOUNTAIN.rank;
+      body += '<h3>CHROME SODA FOUNTAIN <small>' + (fOpen ? 'floats restore hearts and add a soda-jerk tip' : 'arrives free at Junior Scooper') + '</small></h3><div class="cards">' +
+        '<div class="card' + (fOpen ? ' is-owned' : ' is-locked') + '"><div class="card-top"><b>Soda Fountain</b><span class="tag">FREE</span></div><p>Root Beer and Cherry Cola taps' + (s.rank >= SA.ING.malt.rank ? ' plus Sweet Cream Malt' : '; the Sweet Cream Malt tap opens at Senior Cone Artist') + '. Floats: +$' + SA.FOUNTAIN.tip + ' and +' + SA.FOUNTAIN.hearts + '♥ (malts +$' + SA.FOUNTAIN.maltTip + ', +' + SA.FOUNTAIN.maltHearts + '♥).</p>' +
+        (fOpen ? '<span class="owned">✓ INSTALLED</span>' : lockTag(SA.FOUNTAIN.rank)) + '</div>' + equipCards('fountain') + '</div>';
+      body += '<h3>HOST PODIUM <small>keep the line by the door happy</small></h3><div class="cards">' + equipCards('podium') + '</div>';
       for (const tier of [1, 2, 3]) {
         const rk = SA.GEAR_TIER_RANK[tier];
         body += '<h3>PARLOR GEAR · TIER ' + tier + (tier === 3 ? ' (MASTER)' : '') + ' <small>' + esc(SA.RANKS[rk - 1].title) + ' and up</small></h3><div class="cards">';
         for (const g of SA.GEAR.filter(x => x.tier === tier)) body += card('gear', g, !!s.gear[g.id], rk);
         body += '</div>';
       }
+    } else if (shopTab === 'reno') {
+      const done = SA.RENOS.filter(r => s.reno[r.id]).length;
+      body += '<h3>PARLOR RENOVATIONS <small>' + done + ' of ' + SA.RENOS.length + ' done · chapters go in order · perks work at every location</small></h3><div class="renos">';
+      for (const r of SA.RENOS) {
+        const st = C.renoState(r.id);
+        const btn = st === 'owned' ? '<span class="owned">✓ DONE · POSTCARD PINNED</span>' : st === 'rank' ? lockTag(r.rank) : st === 'needs' ? '<span class="locked">Finish ' + esc(nameOf(r.needs)) + ' first</span>' : buyBtn('reno', r.id, r.cost);
+        body += '<div class="card reno' + (st === 'owned' ? ' is-owned' : '') + (st === 'rank' || st === 'needs' ? ' is-locked' : '') + '"><div class="card-top"><b><i>CH. ' + r.ch + (r.step ? '.' + r.step : '') + '</i>' + esc(r.name) + '</b></div>' +
+          '<p>' + esc(r.look) + '</p><p class="perk">★ ' + esc(r.perk) + '</p>' + btn + '</div>';
+      }
+      body += '</div>';
     } else if (shopTab === 'decor') {
-      body += '<h3>MALL DECOR <small>cosmetic upgrades that appear in your parlor</small></h3><div class="cards">';
+      body += '<h3>MALL DECOR <small>cosmetic upgrades for the main parlor</small></h3><div class="cards">';
       for (const d of SA.DECOR) body += card('decor', d, !!s.decor[d.id], d.rank || 1);
       body += '</div>';
-    } else if (shopTab === 'uniforms') {
-      body += '<h3>UNIFORMS <small>what your sailor wears on shift</small></h3><div class="cards">';
-      for (const u of SA.UNIFORMS) {
-        const owned = SA.Career.ownsUniform(u.id);
-        const wearing = s.uniform === u.id;
-        let btn;
-        if (wearing) btn = '<span class="owned">✓ WEARING</span>';
-        else if (owned) btn = '<button class="wear" data-act="wear" data-id="' + u.id + '">WEAR</button>';
-        else if (s.rank < u.rank) btn = lockTag(u.rank);
-        else if (u.earned) btn = lockTag(u.rank);
-        else btn = buyBtn('uniform', u.id, u.cost);
-        const img = uniformImg(u.id);
-        body += '<div class="card uni' + (wearing ? ' is-on' : '') + (s.rank < u.rank ? ' is-locked' : '') + '">' + (img ? '<img src="' + img + '" alt="">' : '') +
-          '<div class="card-top"><b>' + esc(u.name) + '</b></div><p>' + esc(u.desc) + '</p>' + btn + '</div>';
+    } else if (shopTab === 'locker') {
+      const uniCard = (u, inner, btn) => {
+        const wearing = s.uniform === u.id, img = uniformImg(u.id);
+        return '<div class="card uni' + (wearing ? ' is-on' : '') + (inner.locked ? ' is-locked' : '') + '">' + (img ? '<img src="' + img + '" alt="">' : '') +
+          '<div class="card-top"><b>' + esc(u.name) + '</b></div><p>' + esc(u.desc) + '</p>' + (inner.html || '') + btn + '</div>';
+      };
+      const wearBtn = u => s.uniform === u.id ? '<span class="owned">✓ WEARING</span>' : '<button class="wear" data-act="wear" data-id="' + u.id + '">WEAR</button>';
+      body += '<h3>LOCKER ROOM <small>earned uniforms with perks for every shift · you can wear one at a time</small></h3><div class="cards">';
+      for (const u of SA.UNIFORMS.filter(x => x.locker)) {
+        const e = C.earnInfo(u), owned = C.ownsUniform(u.id);
+        let inner = '<p class="perk">★ ' + esc(u.perkText) + '</p>';
+        if (e && !owned) {
+          const have = e.kind === 'tips' ? $(Math.min(e.have, e.need)) + ' / ' + $(e.need) : e.kind === 'rank' ? '' : Math.min(e.have, e.need) + ' / ' + e.need;
+          inner += '<div class="earn"><small>🔒 ' + esc(e.text) + '</small>' + (have ? '<div class="goal-bar"><i style="width:' + (Math.min(1, e.have / e.need) * 100).toFixed(1) + '%"></i></div><small>' + have + '</small>' : '') + '</div>';
+        }
+        body += uniCard(u, { html: inner, locked: !owned }, owned ? wearBtn(u) : '');
+      }
+      body += '</div><h3>COSMETIC UNIFORMS <small>no perk, just style</small></h3><div class="cards">';
+      for (const u of SA.UNIFORMS.filter(x => !x.locker)) {
+        const owned = C.ownsUniform(u.id);
+        const btn = owned ? wearBtn(u) : s.rank < u.rank ? lockTag(u.rank) : buyBtn('uniform', u.id, u.cost);
+        body += uniCard(u, { locked: s.rank < u.rank }, btn);
       }
       body += '</div>';
     } else {
@@ -246,13 +342,18 @@
         body += '</div>';
       }
     }
-    const tab = (id, label) => '<button data-act="tab" data-tab="' + id + '" class="' + (shopTab === id ? 'active' : '') + '">' + label + '</button>';
+    const tabBtn = (id, label) => '<button data-act="tab" data-tab="' + id + '" class="' + (shopTab === id ? 'active' : '') + '">' + label + '</button>';
     show(
       '<div class="screen shop">' +
       '<div class="bar-head"><h2>🫙 TIP JAR SHOP</h2><div class="wallet-pill">Tip Jar: <b>' + $(s.wallet) + '</b></div><button data-act="hub">◂ Back</button></div>' +
-      '<div class="tabs">' + tab('gear', 'Supply & Gear') + tab('decor', 'Decor') + tab('uniforms', 'Uniforms') + tab('pins', 'Pins') + '</div>' +
+      '<div class="tabs">' + tabBtn('gear', 'Gear') + tabBtn('reno', 'Renovate') + tabBtn('decor', 'Decor') + tabBtn('locker', 'Locker') + tabBtn('pins', 'Pins') + '</div>' +
       '<div class="shop-body">' + body + '</div></div>', 'paper-bg');
     if (y0) root().scrollTop = y0;
+  }
+
+  // the postcard that comes with a finished renovation chapter
+  function postcard(r) {
+    show('<div class="screen postcard-screen">' + postcardHTML(r, 0, true) + '<button class="punch" data-act="reno-done">Pin it to the corkboard ▸</button></div>', 'dim');
   }
 
   // ---------------------------------------------------------------------------
@@ -263,7 +364,7 @@
     const custRows = Object.keys(SA.CUSTOMERS).map(id => {
       const T = SA.CUSTOMERS[id];
       const ok = n >= T.shift && s.rank >= T.rank;
-      return '<tr class="' + (ok ? 'done' : '') + '"><td><b>' + esc(T.name) + '</b></td><td>Shift #' + T.shift + (T.rank > 1 ? ' + ' + esc(SA.RANKS[T.rank - 1].title) : '') + '</td><td>' + T.sizes.filter((v, i, a) => a.indexOf(v) === i).join('–') + '</td><td>' + T.hearts + ' ♥</td><td>' + esc(T.desc) + '</td><td>' + (ok ? '✓' : '🔒') + '</td></tr>';
+      return '<tr class="' + (ok ? 'done' : '') + '"><td><b>' + esc(T.name) + '</b></td><td>Shift #' + T.shift + (T.rank > 1 ? ' + ' + esc(SA.RANKS[T.rank - 1].title) : '') + '</td><td>' + T.sizes.filter((v, i, a) => a.indexOf(v) === i).join('–') + '</td><td>' + T.hearts + ' ♥</td><td>' + esc(T.desc) + ' Signature: ' + esc(SA.LOYALTY.fav[id].name) + '.</td><td>' + (ok ? 'LV ' + SA.Career.loyaltyLevel(id) : '🔒') + '</td></tr>';
     }).join('');
     const shiftRows = Object.keys(SA.SHIFT_TYPES).map(id => {
       const T = SA.SHIFT_TYPES[id];
@@ -275,7 +376,8 @@
       '<p class="lede">Every promotion needs <b>both</b> gates, Seniority (shifts credited) and Net Career Tips banked, and then a <b>Performance Review</b> shift (★★ for Junior, ★★★ after). You get 2 Scheduled shifts a day (+1.0 seniority, +$50 stipend) and unused ones save up to 6; extra Cover shifts pay full tips but only +0.25 seniority. Playtimes assume about 2 shifts a day.</p>' +
       '<div class="stats"><div><small>Career tips</small><b>' + $(s.careerTips) + '</b></div><div><small>Best shift</small><b>' + $(s.bestNet) + '</b></div><div><small>Best combo</small><b>' + s.bestCombo + 'x</b></div><div><small>Orders served</small><b>' + s.totalServed + '</b></div><div><small>Dessert pizzas</small><b>' + s.totalSecret + '</b></div><div><small>Prestige stars</small><b>' + s.prestige + '</b></div></div>' +
       '<h3>Ranks</h3><div class="tbl"><table><tr><th>Rank</th><th>Seniority gate</th><th>Tips gate</th><th>Est. playtime</th><th>Major unlocks</th></tr>' + rankRows + '</table></div>' +
-      '<h3>Customer types</h3><div class="tbl"><table><tr><th>Customer</th><th>Arrives from</th><th>Party</th><th>Patience</th><th>Behavior</th><th></th></tr>' + custRows + '</table></div>' +
+      '<h3>Customer types</h3><div class="tbl"><table><tr><th>Customer</th><th>Arrives from</th><th>Party</th><th>Patience</th><th>Behavior</th><th>Card</th></tr>' + custRows + '</table></div>' +
+      '<h3>Mall locations</h3><div class="tbl"><table><tr><th>Location</th><th>Opens at</th><th>What changes</th></tr>' + SA.ZONES.map(z => '<tr class="' + (s.rank >= z.rank ? 'done' : '') + '"><td><b>' + z.icon + ' ' + esc(z.name) + '</b></td><td>' + esc(SA.RANKS[z.rank - 1].title) + '</td><td>' + esc(z.blurb) + '</td></tr>').join('') + '</table></div>' +
       '<h3>Shift rotation</h3><div class="tbl"><table><tr><th>Shift</th><th>Real time</th><th>Mall time</th><th>Notes</th></tr>' + shiftRows + '</table></div>' +
       '</div>', 'paper-bg');
   }
@@ -302,6 +404,12 @@
       '<li>Messed up? <b>Swipe down on the belt</b> or tap <b>TRASH</b> to dump it ($2 waste, combo resets).</li>' +
       '</ol></section>' +
       '<section><h3>🍕 Secret Menu</h3><p>At <b>Senior Cone Artist</b> the brass switch at the right end of the recipe strip unlocks. Flip it and cookie-dough crusts ride the belt: one sauce (chocolate or strawberry purée) plus toppings from the same bins. Dessert pizzas pay $24–36 plus a $5 Secret Stash tip.</p></section>' +
+      '<section><h3>🥤 Soda Fountain <small>Junior Scooper</small></h3><p>Guests sometimes want a float, shown as a glass badge by their booth. They ask more often with a big order, or when they get impatient. Tap the chrome fountain at the right of the belt: a frosted glass drops and the bottom buttons switch to fountain controls. Drop their <b>scoop</b>, then pull their <b>soda tap</b>. The float slides onto the FLOATS tray at the end of the counter. Tap it, then tap their booth. Floats add <b>+' + SA.FOUNTAIN.hearts + '♥</b> and a <b>+$' + SA.FOUNTAIN.tip + '</b> soda-jerk tip (malts: +' + SA.FOUNTAIN.maltHearts + '♥, +$' + SA.FOUNTAIN.maltTip + '), so they can rescue a table in a rush. Tap the fountain again to dump a glass. Upgrades: Twin Chrome Spouts (2 floats on the tray) and the Auto-Carbonator (sodas pre-poured, so a float takes one scoop tap).</p></section>' +
+      '<section><h3>🗺️ Locations &amp; After-Hours</h3><p>Pick where you clock in on the time card. The <b>Palace Arcade Snack Kiosk</b> (Cone Specialist) brings quick orders, crowds of Arcade Kids and +15% on gold-service tips. The <b>Food Court Atrium</b> (Assistant Shift Lead) has two 4-top corner booths, and every rush opens with a cinema let-out of several parties at once. At Shift Supervisor the <b>After-Hours Rift</b> toggle runs the shift in the darkened parlor: 2.0× tips and mystery toppings, but telekinesis helps too. Your sailor carries 2 extra things, and any dirty table they walk past busses itself.</p></section>' +
+      '<section><h3>🎟️ Host Podium</h3><p>The <b>Podium Bell &amp; Velvet Rope</b> makes the line by the door lose patience 25% slower. Add the <b>Waffle-Cone Sample Tray</b> and a SAMPLES button pops up over the line at the start of every rush wave: tap it to refill every waiting guest\'s hearts.</p></section>' +
+      '<section><h3>🔨 Renovations</h3><p>Six chapters in the Tip Jar Shop transform the main parlor, one after another: tile, booths, a neon marquee, a jukebox, an arcade cabinet, then string lights with a Wall of Regulars. Each one comes with a before-and-after reveal, a perk that works at every location, and a postcard for the breakroom corkboard on your time card.</p></section>' +
+      '<section><h3>🧥 Locker Room</h3><p>Some uniforms are earned rather than bought, and each carries a perk into every shift. Roller-Skate Carhop: +15% walking speed, on top of the Roller Skates gear. Vintage Soda Jerk: +$4 per float and a faster pour. Neon Mall-Rat Windbreaker: a hustle-chain grace window, so one other task between two of the same won\'t break your chain, plus a quick-trash save for your combo. Golden Admiral Dress Whites: +1 carry slot and +15% base tips. You wear one uniform at a time; pick it from the <b>Locker</b> button on the time card.</p></section>' +
+      '<section><h3>🎫 Loyalty Punch Cards</h3><p>Every crowd type has a punch card that fills as you serve them, across all your shifts. Level 2: +1 patience heart. Level 4: +15% base tips. Level 6: they start ordering their signature favorite (♥ on the ticket, +$' + SA.LOYALTY.favBonus + '). Level 10: VIP Regular, with a ' + $(SA.LOYALTY.windfall) + ' windfall and their polaroid on the Wall of Regulars.</p></section>' +
       '<section><h3>⏱️ The shift</h3><p>Shifts run in waves: Opening Prep, a Lunch/Matinee Rush, an Afternoon Lull with pickier orders, and the Cinema Let-Out Rush. At closing time the gate drops for <b>Last Call</b>. Serve everyone and bus every bowl, then punch out for your paystub.</p></section>' +
       '<section><h3>📅 Your workday</h3><ol>' +
       '<li><b>Scheduled shifts:</b> you get 2 a day. They pay full seniority plus a $50 stipend, and unused ones <b>save up (up to 6)</b>, so a weekend away costs nothing. Extra <b>cover shifts</b> pay full tips but only +0.25 seniority.</li>' +
@@ -314,7 +422,7 @@
       '<section><h3>🎖️ Promotions</h3><p>Each rank needs enough <b>seniority</b> and <b>career tips</b>. Then your next shift is a <b>Performance Review</b>: earn ★★ for Junior Scooper and ★★★ for every rank after. ' +
       'One ★ for working the shift, one for serving 85% of guests, one for clean tables (B or better) plus a 5× combo. Miss it and you simply try again next shift; after 3 tries the bar drops to ★★.</p>' +
       '<p class="sig">Written for every new hire by your shift leads, <b>Steve &amp; Robin</b>. Ahoy!</p>' +
-      (SA.showKeys ? '<p class="keys">Keyboard: <kbd>1-3</kbd> vessel · <kbd>Q-T</kbd> scoops · <kbd>A S</kbd> sauce · <kbd>Z-V</kbd> toppings · <kbd>Space</kbd> trash · <kbd>Tab</kbd> next ticket · <kbd>B</kbd> brass switch · <kbd>Esc</kbd> pause</p>' : '') + '</section>' +
+      (SA.showKeys ? '<p class="keys">Keyboard: <kbd>1-3</kbd> vessel · <kbd>Q-T</kbd> scoops · <kbd>A S</kbd> sauce · <kbd>Z-V</kbd> toppings · <kbd>Space</kbd> trash · <kbd>Tab</kbd> next ticket · <kbd>B</kbd> brass switch · <kbd>F</kbd> soda fountain (then <kbd>Q-T</kbd> scoop, <kbd>A S D</kbd> soda) · <kbd>G</kbd> samples · <kbd>Esc</kbd> pause</p>' : '') + '</section>' +
       '</div></div>', 'paper-bg');
   }
 
@@ -395,20 +503,25 @@
     const d = new Date();
     const date = (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear();
     const out = [];
-    out.push('<div class="center big">⚓ SCOOPS AHOY ⚓</div>', '<div class="center">STARCOURT MALL · FOOD COURT LVL 2</div>', hr);
+    const where = { parlor: 'STARCOURT MALL · LEVEL 1 PARLOR', arcade: 'PALACE ARCADE SNACK KIOSK', atrium: 'STARCOURT FOOD COURT ATRIUM' }[stub.zone] || 'STARCOURT MALL';
+    out.push('<div class="center big">⚓ SCOOPS AHOY ⚓</div>', '<div class="center">' + where + '</div>', hr);
     out.push(line('SHIFT #' + stub.number, stub.typeShort), line(date, stub.clock), line(stub.scheduled ? 'SCHEDULED SHIFT' : 'COVER SHIFT', 'SENIORITY +' + stub.credit.toFixed(2)), hr);
     out.push(line('ORDERS SERVED', stub.served));
     if (s.rank >= 4) out.push(line('  SECRET MENU 🍕', stub.secret));
     out.push(line('WALKOUTS', stub.walkouts), line('BEST COMBO', stub.bestCombo + 'x'), line('BEST HUSTLE CHAIN', stub.bestChain + ' IN A ROW'), line('GOLD SERVICE TIPS', stub.speedServes), line('CLEANLINESS', stub.clean), hr);
     out.push(line('ORDER TIPS', $(stub.orderTips, true)), line('TABLE MATCH BONUS', $(stub.matchBonus, true)), line('HUSTLE / TIDY BONUS', $(stub.hustle, true)));
     if (stub.catering) out.push(line('VIP CATERING', $(stub.catering, true)));
+    if (stub.soda) out.push(line('FOUNTAIN FLOATS x' + stub.floats, $(stub.soda, true)));
+    if (stub.fav) out.push(line('FAVORITE ORDERS x' + stub.favServed, $(stub.fav, true)));
     if (stub.shiftBonus) out.push(line(stub.typeShort + ' x' + stub.shiftMult, '+' + $(stub.shiftBonus, true)));
     if (stub.prestigeBonus) out.push(line('PRESTIGE +' + (stub.prestige * 5) + '%', '+' + $(stub.prestigeBonus, true)));
     if (stub.stipend) out.push(line('CLOCK-IN STIPEND', '+' + $(stub.stipend, true)));
     if (stub.welcome) out.push(line('WELCOME BACK BONUS', '+' + $(stub.welcome, true)));
     if (stub.goalBonus) out.push(line('DAILY GOALS x' + stub.goalsHit.length, '+' + $(stub.goalBonus, true)));
+    if (stub.windfall) out.push(line('VIP LOYALTY WINDFALL', '+' + $(stub.windfall, true)));
     out.push(line('SUPPLY RESTOCK FEE', '-' + $(stub.restock, true)));
     if (stub.trashFee) out.push(line('TRASHED COASTERS x' + stub.trashed, '-' + $(stub.trashFee, true)));
+    if (stub.spillFee) out.push(line('SPILLED FLOATS x' + stub.spilled, '-' + $(stub.spillFee, true)));
     if (stub.cleanFee) out.push(line('DIRTY TABLE PENALTY', '-' + $(stub.cleanFee, true)));
     out.push('<div class="hr">==================================</div>');
     out.push(line('NET TIPS BANKED', $(stub.net, true), 'total'));
@@ -431,6 +544,14 @@
         (tips.length ? ' Next time, ' + tips.join('; ') + '.' : '') + '</div><div class="pc-note">Your next shift is another review' +
         (nextNeed < res.review.need ? ', and your manager lowered the bar to ' + '★'.repeat(nextNeed) : '') + '. No progress is lost.</div></div>';
     }
+    if (stub.loyalUps && stub.loyalUps.length) {
+      promo += '<div class="loyal-card"><div class="pc-title">🎟️ PUNCH CARD' + (stub.loyalUps.length > 1 ? 'S' : '') + ' LEVELED UP</div>' + stub.loyalUps.map(u => {
+        const perks = [];
+        for (let lv = u.from + 1; lv <= u.to; lv++) { const pk = C.loyaltyPerk(lv, u.type); if (pk) perks.push(pk); }
+        return '<div><b>' + esc(SA.CUSTOMERS[u.type].name) + '</b> reached level ' + u.to + (perks.length ? ': ' + esc(perks.join('; ')) : '') + '</div>';
+      }).join('') + (stub.windfall ? '<div class="pc-note">VIP windfall of ' + $(stub.windfall) + ' added to your tips. Their polaroid is on the breakroom corkboard.</div>' : '') + '</div>';
+    }
+    if (res.uniforms && res.uniforms.length) promo += res.uniforms.map(u => '<div class="uni-card"><div class="pc-title">🧥 NEW IN YOUR LOCKER</div><div><b>' + esc(u.name) + '</b>: ' + esc(u.perkText) + '</div><div class="pc-note">Wear it from the Locker button on your time card.</div></div>').join('');
     if (res.newRegular) promo += '<div class="reg-card"><div class="pc-title">★ NEW REGULAR</div><div><b>' + esc(res.newRegular.name) + '</b> (' + esc(res.newRegular.job) + ') now knows your name and will drop by on your shifts.</div></div>';
     if (stub.goalsHit && stub.goalsHit.length) promo += '<div class="goal-card"><div class="pc-title">🎯 DAILY GOAL' + (stub.goalsHit.length > 1 ? 'S' : '') + ' DONE</div>' +
       stub.goalsHit.map(g => '<div>✓ ' + esc(g.text) + ' <b>+' + $(g.reward) + '</b></div>').join('') + '</div>';
@@ -462,8 +583,12 @@
       if (act === 'tab') { shopTab = el.dataset.tab; SA.Audio.play('click'); shop(); return; }
       if (act === 'wear') { if (SA.Career.wear(el.dataset.id)) { SA.Audio.play('buy'); toast('Looking sharp!'); } shop(true); return; }
       if (act === 'buy') {
-        if (SA.Career.buy(el.dataset.kind, el.dataset.id)) { SA.Audio.play('buy'); toast('Purchased!'); }
-        else SA.Audio.play('full');
+        const kind = el.dataset.kind;
+        if (SA.Career.buy(kind, el.dataset.id)) {
+          SA.Audio.play('buy');
+          if (kind === 'reno' && handlers.reveal) { handlers.reveal(el.dataset.id); return; }
+          toast('Purchased!');
+        } else SA.Audio.play('full');
         shop(true); return;
       }
       if (handlers[act]) handlers[act](el);
@@ -475,5 +600,5 @@
     });
   }
 
-  SA.UI = { show, hide, hub, shop, career, howto, settings, pause, punchOut, paystub, scorecard, copyText, toast, bind };
+  SA.UI = { show, hide, hub, shop, postcard, career, howto, settings, pause, punchOut, paystub, scorecard, copyText, toast, bind };
 })(window.SA);

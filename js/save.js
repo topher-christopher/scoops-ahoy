@@ -4,11 +4,12 @@
   'use strict';
 
   const KEY = 'scoopsAhoy.career.v1';
+  const ARCADE_REFUND = 4000;
   const STARTER = ['cone', 'cup', 'butterscotch', 'chocolate', 'strawberry', 'whip', 'cherry'];
 
   function fresh() {
     return {
-      version: 2,
+      version: 3,
       shiftsWorked: 0,
       seniority: 0,
       careerTips: 0,
@@ -21,6 +22,11 @@
       uniforms: { classic: true },
       uniform: 'classic',
       pins: {},
+      reno: {},                             // parlor renovation chapters bought
+      loyal: {},                            // loyalty punch cards: parties served per crowd type
+      floats: 0,                            // fountain floats handed out (career)
+      zone: 'parlor',                       // clock-in location
+      notices: [],                          // one-time notes for the time card
       day: { date: '', count: 0 },          // shifts played on the last day you played
       sched: { date: '', left: SA.SCHED_PER_DAY }, // scheduled shifts available (they save up)
       lastPlayed: '',
@@ -76,7 +82,17 @@
         }
         if (!data.lastPlayed) merged.lastPlayed = merged.day.date || '';
         if (!data.uniform && merged.rank >= 7) merged.uniform = 'gold';
-        merged.version = 2;
+        merged.reno = Object.assign({}, data.reno || {});
+        merged.loyal = Object.assign({}, data.loyal || {});
+        merged.notices = Array.isArray(data.notices) ? data.notices.slice() : [];
+        // v3: the Mini Arcade Cabinet decor became Renovation Chapter 5, so refund it
+        if (merged.decor && merged.decor.arcade) {
+          merged.decor = Object.assign({}, merged.decor); delete merged.decor.arcade;
+          merged.wallet += ARCADE_REFUND;
+          merged.notices.push('Your Mini Arcade Cabinet went back to the supplier for a full ' + SA.fmtMoney(ARCADE_REFUND) +
+            ' refund. The new Palace Arcade cabinet is Renovation Chapter 5 in the Tip Jar Shop.');
+        }
+        merged.version = 3;
         return merged;
       }
     } catch (e) { /* corrupted save: start fresh */ }
@@ -96,6 +112,7 @@
     const def = SA.ING[id];
     if (!def) return false;
     if (def.cat === 'pizzasauce') return s.rank >= 4;
+    if (def.cat === 'soda') return s.rank >= def.rank;
     if (STARTER.indexOf(id) >= 0) return true;
     return !!(def.license && s.licenses[def.license]);
   }
@@ -125,6 +142,7 @@
       case 'match': return 18 + rank;
       case 'gold': return 4 + 2 * rank;
       case 'pizza': return 6;
+      case 'float': return 5 + rank;
       case 'combo': return rank <= 2 ? 8 : rank <= 5 ? 12 : 15;
       case 'chain': return rank <= 4 ? 3 : 4;
       default: return 1;
@@ -142,6 +160,7 @@
     ];
     if (ownedList('sauce').length) pool.push(['sauce']);
     if (s.rank >= 4) pool.push(['pizza']);
+    if (s.rank >= SA.FOUNTAIN.rank) pool.push(['float']);
     const goals = [];
     const used = {};
     // the special-flavour goal shows up most days; the other two are random
@@ -257,7 +276,8 @@
   function commitShift(stub) {
     refresh();
     const today = todayStr();
-    const res = { promoted: [], stars: 0, review: null, newRegular: null, goals: [] };
+    const res = { promoted: [], stars: 0, review: null, newRegular: null, goals: [], uniforms: [] };
+    const earnedBefore = earnedUniforms();
 
     // scheduled shifts, days, regulars
     if (stub.scheduled) s.sched.left = Math.max(0, s.sched.left - 1);
@@ -288,6 +308,9 @@
     s.totalServed += stub.served;
     s.totalSecret += stub.secret;
     s.bestNet = Math.max(s.bestNet, stub.net);
+    s.floats = (s.floats || 0) + (stub.floats || 0);
+    // loyalty punch cards (the paystub already paid any VIP windfall)
+    if (stub.loyal) for (const t in stub.loyal) s.loyal[t] = (s.loyal[t] || 0) + stub.loyal[t];
 
     // performance review
     if (stub.review) {
@@ -306,20 +329,110 @@
     });
     if (s.history.length > 8) s.history.length = 8;
     res.stars = checkPromotions().stars;
+    res.uniforms = earnedUniforms().filter(id => earnedBefore.indexOf(id) < 0).map(id => uniformDef(id));
     save();
     return res;
   }
 
   // ---------------------------------------------------------------------------
+  // Clock-in locations
+  function zoneDef(id) {
+    const z = SA.ZONES.find(v => v.id === (id || s.zone)) || SA.ZONES[0];
+    return s.rank >= z.rank ? z : SA.ZONES[0];
+  }
+  function setZone(id) {
+    const z = SA.ZONES.find(v => v.id === id);
+    if (!z || s.rank < z.rank) return false;
+    s.zone = id; save(); return true;
+  }
+  // the location the next shift runs in (After-Hours Rift shifts are always in the parlor)
+  function shiftZone() { return nextShiftType() === 'rift' ? SA.ZONES[0] : zoneDef(); }
+  // Everything the parlor background needs to know. Decor and renovations dress the main parlor;
+  // the satellite locations have their own look (booth upholstery and the host podium travel along).
+  function look(zoneId) {
+    const z = zoneId || shiftZone().id, parlor = z === 'parlor';
+    return {
+      zone: z, decor: parlor ? s.decor : {},
+      reno: parlor ? s.reno : { vinyl: !!s.reno.vinyl, velvet: !!s.reno.velvet },
+      fountain: s.rank >= SA.FOUNTAIN.rank, malt: s.rank >= SA.ING.malt.rank, carb: !!s.gear.carbonator, spouts: !!s.gear.spouts,
+      rope: !!s.gear.rope, samples: !!s.gear.samples,
+      vip: parlor && s.reno.lights ? vipTypes() : [],
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Loyalty punch cards (one per crowd type)
+  function loyaltyLevel(type, punches) {
+    const L = SA.LOYALTY, size = L.size[type] || 300;
+    const n = punches == null ? (s.loyal[type] || 0) : punches;
+    let lv = 1;
+    for (let i = 1; i < L.curve.length; i++) if (n >= Math.ceil(L.curve[i] * size)) lv = i + 1;
+    return lv;
+  }
+  function loyaltyInfo(type) {
+    const L = SA.LOYALTY, size = L.size[type] || 300;
+    const n = s.loyal[type] || 0, lv = loyaltyLevel(type);
+    const at = lv >= 10 ? size : Math.ceil(L.curve[lv] * size), from = Math.ceil(L.curve[lv - 1] * size);
+    return { type, lv, punches: n, next: lv >= 10 ? null : at, pct: lv >= 10 ? 1 : SA.clamp((n - from) / Math.max(1, at - from), 0, 1) };
+  }
+  // what each level gives, for the punch card and the paystub
+  function loyaltyPerk(lv, type) {
+    const L = SA.LOYALTY;
+    if (lv === L.heartLv) return '+1 patience heart';
+    if (lv === L.tipLv) return '+' + Math.round(L.tipBoost * 100) + '% base tips';
+    if (lv === L.favLv) return 'Signature order: ' + L.fav[type].name + ' (+$' + L.favBonus + ')';
+    if (lv === L.vipLv) return 'VIP Regular: ' + SA.fmtMoney(L.windfall) + ' windfall + a polaroid on the wall';
+    return null;
+  }
+  // a crowd's signature order can only show up once every ingredient in it is on your menu
+  function favReady(type) {
+    const f = SA.LOYALTY.fav[type];
+    if (!f) return false;
+    const r = f.r;
+    if (r.kind === 'drink') return owns(r.soda) && owns(r.scoop);
+    if (r.kind === 'pizza') return owns(r.sauce) && r.toppings.every(owns);
+    return owns(r.vessel) && r.scoops.every(owns) && (!r.sauce || owns(r.sauce)) && r.toppings.every(owns);
+  }
+  function vipTypes() { return Object.keys(SA.CUSTOMERS).filter(t => loyaltyLevel(t) >= SA.LOYALTY.vipLv); }
+
+  // ---------------------------------------------------------------------------
   // Shop
   function uniformDef(id) { return SA.UNIFORMS.find(u => u.id === (id || s.uniform)) || SA.UNIFORMS[0]; }
+  // Locker Room milestone progress: { have, need, done, text }
+  function earnInfo(u) {
+    if (!u.earn) return null;
+    const k = Object.keys(u.earn)[0], need = u.earn[k], E = SA.UNIFORM_EARN[k];
+    const have = E.have(s);
+    return { kind: k, have, need, done: have >= need, text: E.text(need) };
+  }
   function ownsUniform(id) {
     const u = uniformDef(id);
-    return u.earned ? s.rank >= u.rank : u.cost === 0 || !!s.uniforms[id];
+    if (u.earn) return earnInfo(u).done;
+    return u.cost === 0 || !!s.uniforms[id];
   }
+  function earnedUniforms() { return SA.UNIFORMS.filter(u => u.earn && earnInfo(u).done).map(u => u.id); }
   function wear(id) {
     if (!ownsUniform(id)) return false;
     s.uniform = id; save(); return true;
+  }
+  // the perk of the uniform you're wearing (an empty object for cosmetic uniforms)
+  function uniformPerk() { const u = uniformDef(); return ownsUniform(u.id) ? (u.perk || {}) : {}; }
+
+  function renoState(id) {
+    const r = SA.RENOS.find(x => x.id === id);
+    if (!r) return null;
+    if (s.reno[id]) return 'owned';
+    if (r.needs && !s.reno[r.needs]) return 'needs';
+    if (s.rank < r.rank) return 'rank';
+    return 'open';
+  }
+  function equipState(id) {
+    const e = SA.EQUIP.find(x => x.id === id);
+    if (!e) return null;
+    if (s.gear[id]) return 'owned';
+    if (s.rank < e.rank) return 'rank';
+    if (e.needs && !s.gear[e.needs]) return 'needs';
+    return 'open';
   }
 
   function buy(kind, id) {
@@ -336,9 +449,17 @@
       item = SA.DECOR.find(d => d.id === id);
       if (!item || s.decor[id] || s.rank < (item.rank || 1)) return false;
       cost = item.cost;
+    } else if (kind === 'equip') {
+      item = SA.EQUIP.find(e => e.id === id);
+      if (!item || equipState(id) !== 'open') return false;
+      cost = item.cost;
+    } else if (kind === 'reno') {
+      item = SA.RENOS.find(r => r.id === id);
+      if (!item || renoState(id) !== 'open') return false;
+      cost = item.cost;
     } else if (kind === 'uniform') {
       item = SA.UNIFORMS.find(u => u.id === id);
-      if (!item || item.earned || ownsUniform(id) || s.rank < item.rank) return false;
+      if (!item || item.earn || ownsUniform(id) || s.rank < item.rank) return false;
       cost = item.cost;
     } else if (kind === 'pin') {
       item = SA.PIN_LIST.find(p => p.id === id);
@@ -348,7 +469,8 @@
     if (s.wallet < cost) return false;
     s.wallet -= cost;
     if (kind === 'license') s.licenses[id] = true;
-    else if (kind === 'gear') s.gear[id] = true;
+    else if (kind === 'gear' || kind === 'equip') s.gear[id] = true;
+    else if (kind === 'reno') s.reno[id] = true;
     else if (kind === 'decor') s.decor[id] = true;
     else if (kind === 'uniform') { s.uniforms[id] = true; s.uniform = id; }
     else s.pins[id] = true;
@@ -364,5 +486,7 @@
     regularsLevel, knownRegulars, nextShiftNumber, nextShiftType,
     prestigeMult, reviewInfo, promotionStatus, checkPromotions, commitShift,
     uniformDef, ownsUniform, wear, buy, fmtSen, todayStr, daysBetween,
+    zoneDef, setZone, shiftZone, look, loyaltyLevel, loyaltyInfo, loyaltyPerk, favReady, vipTypes,
+    earnInfo, earnedUniforms, uniformPerk, renoState, equipState,
   };
 })(window.SA);

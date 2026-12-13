@@ -17,13 +17,22 @@
   // ---------------------------------------------------------------------------
   function barLayout(sh) {
     const C = SA.Career, secret = sh.belt.secret;
-    const v = C.ownedList('vessel').map((id, i) => ({ id, key: '123'[i], group: 'vessel', disabled: secret }));
-    const mid = secret
-      ? ['chocsauce', 'strawpuree'].map((id, i) => ({ id, key: 'QW'[i], group: 'pizzasauce' }))
-      : C.ownedList('scoop').map((id, i) => ({ id, key: 'QWERT'[i], group: 'scoop' }));
-    const sauces = C.ownedList('sauce').map((id, i) => ({ id, key: 'AS'[i], group: 'sauce', disabled: secret }));
-    const tops = C.ownedList('topping').map((id, i) => ({ id, key: 'ZXCV'[i], group: 'topping' }));
-    const rows = [v.concat(mid), sauces.concat(tops, [{ id: 'trash', key: '␣', group: 'trash' }])];
+    let rows;
+    if (sh.fz && sh.fz.mode) { // soda fountain: scoops on top, the chrome taps below
+      const g = sh.fz.glass || {};
+      rows = [
+        C.ownedList('scoop').map((id, i) => ({ id, key: 'QWERT'[i], group: 'scoop', fountain: true, done: !!g.scoop })),
+        C.ownedList('soda').map((id, i) => ({ id, key: 'ASD'[i], group: 'soda', done: !!g.soda })).concat([{ id: 'dump', key: '␣', group: 'trash' }]),
+      ];
+    } else {
+      const v = C.ownedList('vessel').map((id, i) => ({ id, key: '123'[i], group: 'vessel', disabled: secret }));
+      const mid = secret
+        ? ['chocsauce', 'strawpuree'].map((id, i) => ({ id, key: 'QW'[i], group: 'pizzasauce' }))
+        : C.ownedList('scoop').map((id, i) => ({ id, key: 'QWERT'[i], group: 'scoop' }));
+      const sauces = C.ownedList('sauce').map((id, i) => ({ id, key: 'AS'[i], group: 'sauce', disabled: secret }));
+      const tops = C.ownedList('topping').map((id, i) => ({ id, key: 'ZXCV'[i], group: 'topping' }));
+      rows = [v.concat(mid), sauces.concat(tops, [{ id: 'trash', key: '␣', group: 'trash' }])];
+    }
     const buttons = [];
     rows.forEach((row, r) => {
       const groups = row.reduce((n, b, i) => n + (i && row[i - 1].group !== b.group ? 1 : 0), 0);
@@ -43,6 +52,7 @@
 
   function ticketX(i, sh) { return 6 + i * SA.railGeom(sh.railMax).pitch; }
   function buildHeight(r) { // rough height of a dessert sprite, for fitting it in a ticket
+    if (r.kind === 'drink') return 40;
     if (r.kind === 'pizza') return 16;
     const t = r.toppings || [];
     return ({ cone: 28, cup: 24, boat: 12 }[r.vessel] || 10) + (r.vessel === 'boat' ? 16 : 9.5 * r.scoops.length + 9) + (t.includes('whip') ? 11 : 0) + (t.includes('cherry') ? 7 : 0);
@@ -51,6 +61,14 @@
   function boothAt(sh, x, fy) {
     for (const b of sh.booths) if (x >= b.x - 2 && x <= b.x + b.w + 2 && fy >= b.y - 4 && fy <= b.y + b.h + 2) return b;
     return null;
+  }
+
+  // float tray spots: 1 in the middle, or 2 side by side with the Twin Chrome Spouts
+  function traySpotX(sh, slot) { const fl = L.floats, cx = fl.x + fl.w / 2; return sh.trayCap > 1 ? cx + (slot ? 8 : -8) : cx; }
+  function trayItemAt(sh, x) {
+    let best = null, bd = 99;
+    for (const it of sh.fz.tray) { const d = Math.abs(traySpotX(sh, it.slot) - x); if (d < bd) { bd = d; best = it; } }
+    return best;
   }
 
   // x, y in screen logical units
@@ -63,6 +81,8 @@
         return null;
       }
       if (ky >= K.beltTop) {
+        const FB = SA.FOUNTAIN_BOX;
+        if (sh.fountainOn && x >= FB.x - 2 && ky >= FB.y - 4 && ky <= FB.y + FB.h) return { type: 'fountain' };
         const act = sh.belt.active();
         if (act && Math.abs(x - act.x) < 24) return { type: 'coaster', coaster: act };
         return { type: 'counter' };
@@ -76,21 +96,31 @@
       return null;
     }
     const fy = y - ft();
+    if (sh.samplesVisible && sh.samplesVisible()) { // the SAMPLES button over the head of the line
+      const sp = L.samples;
+      if (Math.abs(x - sp.x) <= sp.w / 2 + 4 && Math.abs(fy - sp.y) <= sp.h / 2 + 5) return { type: 'samples' };
+    }
     // queued guests (later = lower on screen, so check from the back of the line)
     for (let i = sh.queue.length - 1; i >= 0; i--) {
       const p = sh.queue[i];
       if (Math.abs(x - p.x) <= 20 && fy >= p.y - 50 && fy <= p.y + 4) return { type: 'party', party: p };
     }
-    const ps = L.pass;
-    if (x >= ps.x && x < ps.x + ps.w && fy >= ps.y - 34) {
+    const ps = L.pass, pw = sh.passSlots * ps.slotW;
+    if (x >= ps.x && x < ps.x + pw && fy >= ps.y - 34) {
       const slot = Math.floor((x - ps.x) / ps.slotW);
       const r = sh.pass.find(k => k.slot === slot);
       if (r) return { type: 'pass', ready: r };
     }
+    const fl = L.floats;
+    if (sh.fountainOn && x >= fl.x - 2 && x < fl.x + fl.w + 1 && fy >= fl.y - 34) {
+      const it = trayItemAt(sh, x);
+      if (it) return { type: 'drink', item: it };
+      if (fy >= fl.y - 10) return { type: 'passEmpty' };
+    }
     const b = boothAt(sh, x, fy);
     if (b) return { type: 'booth', booth: b };
     for (const lb of sh.locked) if (x >= lb.x && x <= lb.x + lb.w && fy >= lb.y && fy <= lb.y + lb.h) return { type: 'locked', booth: lb };
-    if (x >= ps.x && x < ps.x + ps.w && fy >= ps.y - 10) return { type: 'passEmpty' };
+    if (x >= ps.x && x < ps.x + pw && fy >= ps.y - 10) return { type: 'passEmpty' };
     const d = L.dish;
     if (x >= d.x && x < d.x + d.w && fy >= d.y - 20) return { type: 'dish' };
     return { type: 'floor' };
@@ -99,13 +129,13 @@
   // ---------------------------------------------------------------------------
   function draw(ctx, sh, t, dt, ui) {
     const Ar = A(), P = Ar.P;
-    const decor = SA.Career.s.decor;
+    const look = sh.look;
     const F = ft(), KT = kt();
 
     // ===== FLOOR (floor-local) =====
     ctx.save(); ctx.translate(0, F);
-    Ar.blit(ctx, Ar.floorBG(decor, F - SA.HUD_H), 0, 0);
-    drawDecorLive(ctx, t, decor);
+    Ar.blit(ctx, Ar.floorBG(look, F - SA.HUD_H), 0, 0);
+    drawDecorLive(ctx, t, look);
     for (const lb of sh.locked) drawLockedBooth(ctx, lb);
     const items = [];
     for (const b of sh.booths) items.push({ y: b.y + b.h, f: () => drawBooth(ctx, sh, b, t) });
@@ -115,8 +145,8 @@
       items.push({ y: p.y, f: () => drawGroup(ctx, p, p.x, p.y, t, p.walking ? 'walk' : 'stand', sh.selected === p) });
     }
     const sv = sh.server;
-    items.push({ y: sv.y + 0.5, f: () => Ar.drawServer(ctx, sv.x, sv.y, t, sv.walking, sv.hands, SA.Career.s.uniform) });
-    items.push({ y: L.pass.y + 1, f: () => drawPass(ctx, sh) });
+    items.push({ y: sv.y + 0.5, f: () => Ar.drawServer(ctx, sv.x, sv.y, t, sv.walking, sv.hands, sh.uniform, { tele: sh.tele }) });
+    items.push({ y: L.pass.y + 1, f: () => { drawPass(ctx, sh); drawTray(ctx, sh, t); } });
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.f();
     // status overlays
@@ -128,17 +158,20 @@
       if (p.T.critic) pill(ctx, p.x + 2, p.y - 18, 'CRITIC', P.ink, P.gold, 6.5);
       if (p.regular) pill(ctx, p.x + 15, p.y - 36, '★', P.ink, P.gold, 8); // the name shows once seated
     });
+    drawTeleFx(ctx, sh, t);
     drawTaskMarkers(ctx, sh);
     if (sh.lastCall) drawGate(ctx, sh);
+    if (sh.samplesVisible()) drawSamples(ctx, sh, t);
     drawDragUI(ctx, sh, t, ui);
     ctx.restore();
 
     // ===== KITCHEN (kitchen-local) =====
     ctx.save(); ctx.translate(0, KT);
-    Ar.blit(ctx, Ar.kitchenBG(), 0, 0);
+    Ar.blit(ctx, Ar.kitchenBG(look), 0, 0);
     drawRail(ctx, sh, t);
     drawStrip(ctx, sh, t);
     sh.belt.draw(ctx, t);
+    if (sh.fountainOn) drawFountain(ctx, sh, t);
     ctx.restore();
     sh.belt.drawFlyers(ctx, toScreen);
 
@@ -190,8 +223,11 @@
     return k >= 0.6 ? 'happy' : k >= 0.3 ? 'ok' : 'mad';
   }
 
-  function drawDecorLive(ctx, t, decor) {
+  // Animated bits of the parlor: decor and renovations (main parlor only).
+  function drawDecorLive(ctx, t, look) {
     const Ar = A(), P = Ar.P;
+    if (look.zone !== 'parlor') { drawZoneLive(ctx, t, look.zone); return; }
+    const decor = look.decor || {}, reno = look.reno || {};
     if (decor.neon && Ar.slot(ctx, 'decor.neon', 29, 10)) { /* custom art */ } else if (decor.neon) {
       const on = Math.floor(t * 7) % 23 !== 0;
       Ar.rr(ctx, 11, 3, 36, 13, 4, '#1a1033');
@@ -210,14 +246,6 @@
       ctx.fillStyle = 'rgba(255,255,255,0.8)';
       for (let i = 0; i < 3; i++) { const by = 22 - ((t * 9 + i * 6) % 16); ctx.beginPath(); ctx.arc(342 - i * 3, by, 0.9, 0, Math.PI * 2); ctx.fill(); }
     }
-    if (decor.arcade && Ar.slot(ctx, 'decor.arcade', 2, 244)) { /* custom art */ } else if (decor.arcade) {
-      Ar.shape(ctx, '#5a189a', p => p.roundRect(2, 244, 22, 54, 3), {});
-      ctx.fillStyle = '#111'; ctx.fillRect(5, 249, 16, 13);
-      const cols = ['#ff006e', '#3a86ff', '#ffbe0b', '#06d6a0'];
-      for (let i = 0; i < 5; i++) { ctx.fillStyle = cols[(i + Math.floor(t * 3)) % 4]; ctx.fillRect(6 + (i * 5 + Math.floor(t * 4)) % 13, 251 + (i * 3) % 9, 2, 2); }
-      ctx.fillStyle = '#ffbe0b'; ctx.beginPath(); ctx.arc(9, 268, 1.8, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ff006e'; ctx.beginPath(); ctx.arc(16, 268, 1.8, 0, Math.PI * 2); ctx.fill();
-    }
     if (decor.disco) {
       ctx.strokeStyle = '#7d8794'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(209, -6); ctx.lineTo(209, 27); ctx.stroke();
       if (!Ar.slot(ctx, 'decor.disco', 209, 32)) {
@@ -230,6 +258,57 @@
         const sx = 200 + Math.cos(a) * (40 + (i * 37) % 130), sy = 150 + Math.sin(a * 1.3) * 80;
         if (sy > 44 && sy < 250) { ctx.globalAlpha = 0.7; ctx.fillStyle = cols[i % 4]; ctx.beginPath(); ctx.arc(sx, sy, 1.4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
       }
+    }
+    // Ch. 3 neon anchor + menu marquee
+    if (reno.marquee && !Ar.hasSlot('reno.marquee')) {
+      const on = Math.floor(t * 5) % 37 !== 0, marq = SA.floorTop() - SA.HUD_H >= 46;
+      ctx.save();
+      if (on) { ctx.shadowColor = '#ff4fa3'; ctx.shadowBlur = 7; }
+      Ar.text(ctx, marq ? 'FLOATS ★ SUNDAES ★ MALTS' : 'SCOOPS AHOY', 214, 14, { size: marq ? 6.2 : 9.5, col: on ? '#ff8fd0' : '#5a2a45' });
+      if (on) ctx.shadowColor = '#3cf0ff';
+      Ar.drawAnchor(ctx, 165, 13.5, on ? '#8ff6ff' : '#2c3a5a', 1.6);
+      ctx.restore();
+    }
+    // Ch. 4 jukebox: colour bands chase around the arch, bubbles rise
+    if (reno.juke && !Ar.hasSlot('reno.jukebox')) {
+      const cols = ['#ff4fa3', '#ffd23f', '#3cf0ff', '#b5ff3c'];
+      ctx.save(); ctx.beginPath(); ctx.moveTo(28, 260); ctx.lineTo(28, 253); ctx.arc(35, 253, 7, Math.PI, 0); ctx.lineTo(42, 260); ctx.closePath(); ctx.clip();
+      for (let i = 0; i < 4; i++) { ctx.fillStyle = cols[(i + Math.floor(t * 3)) % 4]; ctx.globalAlpha = 0.85; ctx.fillRect(28 + i * 3.5, 244, 3.5, 17); }
+      ctx.restore();
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      for (let i = 0; i < 3; i++) { const by = 262 - ((t * 10 + i * 5) % 14); ctx.beginPath(); ctx.arc(26.5 + (i % 2) * 17, by + 14, 0.9, 0, Math.PI * 2); ctx.fill(); }
+      Ar.text(ctx, '♪', 47 + Math.sin(t * 2) * 2, 240 - ((t * 8) % 14), { size: 8, col: '#ff8fd0', ol: P.ink, olw: 2 });
+    }
+    // Ch. 5 Palace Arcade cabinet: attract-mode screen
+    if (reno.cabinet && !Ar.hasSlot('reno.cabinet')) {
+      ctx.save(); ctx.beginPath(); ctx.rect(5, 243, 16, 15); ctx.clip();
+      const cols = ['#ff006e', '#3a86ff', '#ffbe0b', '#06d6a0'];
+      for (let i = 0; i < 6; i++) { ctx.fillStyle = cols[(i + Math.floor(t * 3)) % 4]; ctx.fillRect(6 + (i * 5 + Math.floor(t * 4)) % 14, 244 + (i * 3) % 11, 2, 2); }
+      ctx.fillStyle = '#ffd23f'; ctx.fillRect(9 + Math.sin(t * 2) * 4, 255, 4, 2);
+      ctx.restore();
+    }
+    // Ch. 6 string lights: twinkling glow on each bulb
+    if (reno.lights) {
+      ctx.save();
+      Ar.LIGHT_X.forEach((x, i) => {
+        const k = 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.3);
+        ctx.globalAlpha = 0.25 + 0.35 * k; ctx.fillStyle = ['#ffe08a', '#ffb3c1', '#a8f0ff', '#d4ff9e'][i % 4];
+        ctx.beginPath(); ctx.arc(x, Ar.lightY(x) + 3, 3.2, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.restore();
+    }
+  }
+  function drawZoneLive(ctx, t, zone) {
+    const Ar = A();
+    if (zone === 'arcade') { // the neon sign buzzes
+      const on = Math.floor(t * 6) % 29 !== 0;
+      ctx.save(); if (on) { ctx.shadowColor = '#3cf0ff'; ctx.shadowBlur = 6; }
+      Ar.text(ctx, 'PALACE ARCADE', 206, 11, { size: 9.5, col: on ? '#9ff8ff' : '#2a5a66' });
+      ctx.restore();
+    } else if (zone === 'atrium') { // dust motes drift through the skylight shafts
+      ctx.save(); ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 12; i++) { const x = (i * 71 + t * 6) % 360, y = 50 + (i * 37 + t * 4) % 190; ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t + i); ctx.beginPath(); ctx.arc(x, y, 0.9, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
     }
   }
 
@@ -282,6 +361,7 @@
       if (p.state === 'read') Ar.drawBubble(ctx, bx, by, 'read', t);
       else if (p.state === 'ready') Ar.drawBubble(ctx, bx, by, p.T.secret ? 'secret' : 'hand', t);
       else if (p.state === 'waitFood') Ar.drawBubble(ctx, bx, by, 'ticket', t, p.ticket ? p.ticket.color : P.red);
+      if (p.drink && !p.drink.served) drawDrinkBadge(ctx, b, p, t);
       if (p.T.critic) pill(ctx, b.x + b.w / 2, b.y - 2, 'FOOD CRITIC', P.ink, P.gold, 7);
       else if (p.regular) pill(ctx, b.x + b.w / 2, b.y - 2, '★ REGULAR: ' + p.regular.name.toUpperCase(), P.ink, P.gold, 7);
       else if (p.T.secret && p.state !== 'eat') pill(ctx, b.x + b.w / 2, b.y - 2, 'INSIDER', '#fff', P.pink, 7);
@@ -299,6 +379,89 @@
       Ar.shape(ctx, r.ticket.color, p => p.roundRect(sx - 9, ps.y + 15, 18, 13, 4), { cel: false, lw: 1.1 });
       Ar.text(ctx, r.ticket.label, sx, ps.y + 21.5, { size: 8.5 });
       if (r.ticket.items.length > 1) pill(ctx, sx + 11, ps.y - 18, '×' + r.ticket.items.length, '#fff', Ar.P.ink, 7);
+    }
+  }
+
+  // the float a seated party asked for: a glass badge beside their status bubble
+  function drawDrinkBadge(ctx, b, p, t) {
+    const Ar = A(), d = p.drink, stool = b.kind === 'stool';
+    const x = stool ? b.x + 9 : b.x + b.w - 13, y = stool ? b.y + 24 : b.y + 44; // clear of the guests' faces
+    const pulse = !d.made && Math.floor(t * 3) % 2 ? 1.08 : 1;
+    ctx.save(); ctx.translate(x, y); ctx.scale(pulse, pulse);
+    Ar.shape(ctx, d.made ? '#d8f3dc' : '#eaf7ff', q => q.arc(0, 0, 10, 0, Math.PI * 2), { cel: false, lw: 1.3, ol: d.made ? '#2ec27e' : '#2a7ab8' });
+    Ar.drawBuild(ctx, { kind: 'drink', soda: d.soda, scoop: d.scoop }, 0, 8.5, 0.36);
+    if (d.sig) Ar.text(ctx, '♥', 8, -7, { size: 7, col: '#ff4fa3', ol: '#fff', olw: 2 });
+    ctx.restore();
+  }
+
+  // finished floats waiting on the counter tray
+  function drawTray(ctx, sh, t) {
+    if (!sh.fountainOn) return;
+    const Ar = A(), fl = L.floats;
+    for (const it of sh.fz.tray) {
+      const x = traySpotX(sh, it.slot);
+      Ar.drawBuild(ctx, it.drink, x, fl.y + 8, 0.5);
+      const b = it.party.booth;
+      if (b) { Ar.shape(ctx, b.color, p => p.roundRect(x - 7, fl.y + 15, 14, 11, 3.5), { cel: false, lw: 1 }); Ar.text(ctx, b.id, x, fl.y + 20.5, { size: 7.5 }); }
+    }
+    if (sh.fz.flash > 0) { ctx.save(); ctx.globalAlpha = sh.fz.flash * 1.6; ctx.strokeStyle = '#8fe3f4'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(fl.x - 1, fl.y - 30, fl.w + 2, 42, 8); ctx.stroke(); ctx.restore(); }
+  }
+
+  function drawSamples(ctx, sh, t) {
+    const Ar = A(), P = Ar.P, sp = L.samples;
+    const k = 1 + 0.06 * Math.sin(t * 7);
+    ctx.save(); ctx.translate(sp.x, sp.y); ctx.scale(k, k);
+    Ar.shape(ctx, '#ffe8a3', p => p.roundRect(-sp.w / 2, -sp.h / 2, sp.w, sp.h, sp.h / 2), { cel: false, lw: 1.5, ol: P.ink });
+    ctx.drawImage(Ar.iconSprite('cone', 0.5).cv, -sp.w / 2 + 1, -9, 18, 18);
+    Ar.text(ctx, 'SAMPLES', 5, 0.5, { size: 8, col: P.ink });
+    ctx.restore();
+  }
+
+  // After-Hours Rift: bowls float from the table to the dish tub
+  function drawTeleFx(ctx, sh, t) {
+    const Ar = A();
+    for (const f of sh.fx) {
+      const k = f.t / f.dur, x = f.x0 + (f.x1 - f.x0) * k, y = f.y0 + (f.y1 - f.y0) * k - Math.sin(k * Math.PI) * 30;
+      ctx.save(); ctx.globalAlpha = 0.5 * (1 - k); ctx.fillStyle = '#c9a7ff'; ctx.beginPath(); ctx.arc(x, y - 3, 9, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      Ar.shape(ctx, '#f1f3f5', p => { p.moveTo(x - 6, y - 5); p.lineTo(x + 6, y - 5); p.quadraticCurveTo(x + 5, y, x, y); p.quadraticCurveTo(x - 5, y, x - 6, y - 5); p.closePath(); }, { cel: false, lw: 1 });
+    }
+  }
+
+  // Kitchen right column: the glass on the drip tray, the pour, and the float orders waiting
+  function drawFountain(ctx, sh, t) {
+    const Ar = A(), P = Ar.P, FB = SA.FOUNTAIN_BOX, fz = sh.fz;
+    const cx = FB.x + FB.w / 2 - 2, gy = FB.y + FB.h - 12;
+    const tapX = id => FB.x + 12 + SA.ORDER.soda.indexOf(id) * 16;
+    const waiting = sh.drinkQueue().length;
+    if (fz.mode && fz.glass) {
+      ctx.save(); ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 8); ctx.strokeStyle = P.gold; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(FB.x + 1, FB.y + 1, FB.w - 2, FB.h - 4, 9); ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.translate(cx, gy); Ar.drawGlass(ctx, { soda: fz.glass.soda, scoop: fz.glass.scoop }); ctx.restore();
+    } else if (fz.pour) {
+      const k = Math.min(1, fz.pour.t / fz.pour.dur), d = fz.pour.drink, sd = SA.ING[d.soda];
+      ctx.save(); ctx.strokeStyle = sd.col; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(tapX(d.soda), FB.y + 38); ctx.lineTo(cx, gy - 8 - 20 * k); ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.translate(cx, gy); Ar.drawGlass(ctx, { soda: d.soda, scoop: d.scoop }, k); ctx.restore();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      for (let i = 0; i < 5; i++) { const by = gy - 10 - ((t * 40 + i * 9) % 30); ctx.beginPath(); ctx.arc(cx - 5 + (i * 7) % 11, by, 1, 0, Math.PI * 2); ctx.fill(); }
+      Ar.text(ctx, 'FIZZ!', cx, FB.y + 48 + Math.sin(t * 20), { size: 8, col: '#fff', ol: '#2a7ab8', olw: 2.5 });
+    } else if (fz.auto) {
+      ctx.save(); ctx.translate(cx, gy); Ar.drawGlass(ctx, { soda: fz.auto }); ctx.restore();
+    } else {
+      ctx.save(); ctx.globalAlpha = 0.55; ctx.translate(cx, gy); Ar.drawGlass(ctx, {}); ctx.restore();
+    }
+    // Auto-Carbonator: how soon the next soda is ready
+    if (sh.carbOn && !fz.auto && !fz.mode && waiting) {
+      const k = 1 - Math.max(0, fz.autoT) / sh.carbT;
+      ctx.save(); ctx.strokeStyle = '#2a9d8f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(FB.x + FB.w - 8, FB.y + 76, 4.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke(); ctx.restore();
+    }
+    if (waiting) { // orders waiting: a count badge, and a nudge to tap
+      Ar.shape(ctx, '#e0524f', p => p.arc(FB.x + FB.w - 5, FB.y + 4, 7, 0, Math.PI * 2), { cel: false, lw: 1.2 });
+      Ar.text(ctx, String(waiting), FB.x + FB.w - 5, FB.y + 4.5, { size: 8 });
+      if (!fz.mode && !fz.pour) {
+        if (sh.trayFull()) pill(ctx, cx + 2, FB.y + 46, 'TRAY FULL', '#fff', P.red2, 6.5);
+        else if (fz.auto) pill(ctx, cx + 2, FB.y + 46 + Math.sin(t * 6) * 1.5, 'POURED · TAP', '#fff', '#2a9d8f', 6.5);
+        else pill(ctx, cx + 2, FB.y + 46 + Math.sin(t * 6) * 1.5, 'TAP ME', P.ink, P.gold, 7);
+      }
     }
   }
 
@@ -388,7 +551,8 @@
     ctx.fillStyle = tk.color; ctx.fillRect(x, y, w, HEAD);
     ctx.restore();
     const headCol = tk.catering ? P.ink : '#fff';
-    const head = tk.catering ? (w >= 100 ? '★ VIP CATERING' : '★ VIP') : tk.regular ? tk.label + ' ★ ' + tk.regular.toUpperCase() : 'BOOTH ' + tk.label;
+    const fav = tk.items.some(i => i.recipe.sig) ? '♥ ' : '';
+    const head = tk.catering ? (w >= 100 ? '★ VIP CATERING' : '★ VIP') : fav + (tk.regular ? tk.label + ' ★ ' + tk.regular.toUpperCase() : (fav ? tk.label + ' FAVORITE' : 'BOOTH ' + tk.label));
     Ar.text(ctx, head, x + 5, y + 7, { size: 7.5, col: headCol, align: 'left' });
 
     // the ticket shows its next unfinished dessert; "2/3" in the header counts through the order
@@ -465,6 +629,7 @@
     const Ar = A(), P = Ar.P;
     const y0 = K.stripY, cy = y0 + K.stripH / 2 - 1;
     drawSwitch(ctx, sh, t, y0);
+    if (sh.fz && sh.fz.mode) { drawFloatStrip(ctx, sh, t, cy); return; }
     const tk = sh.focusTicket();
     if (!tk) {
       Ar.text(ctx, 'Tap a booth with a raised hand to take an order', 150, cy, { size: 8.5, w: 700, col: '#8d7f6a' });
@@ -505,6 +670,29 @@
     else Ar.text(ctx, '$' + sh.itemValue(r) + (r.kind === 'pizza' ? '+5' : ''), Math.min(x + 16, 280), cy + 0.5, { size: 10, col: '#2d6a4f' });
   }
 
+  // the recipe strip while you're at the fountain: glass, their scoop, their soda
+  function drawFloatStrip(ctx, sh, t, cy) {
+    const Ar = A(), P = Ar.P, g = sh.fz.glass || {};
+    const tgt = sh.fountainFocus(), d = tgt ? tgt.drink : null;
+    const label = 'FLOAT' + (tgt ? ' · ' + tgt.booth.id : '');
+    const lw = Ar.measure(ctx, label, 9) + 12;
+    Ar.shape(ctx, tgt ? tgt.booth.color : '#2a7ab8', p => p.roundRect(4, cy - 9, lw, 18, 9), { cel: false, lw: 1.2 });
+    Ar.text(ctx, label, 4 + lw / 2, cy + 0.5, { size: 9 });
+    if (!d) { Ar.text(ctx, 'No float orders: tap the fountain to dump', 180, cy, { size: 8, w: 700, col: '#8d7f6a' }); return; }
+    const chips = [{ id: 'glass', ok: true }, { id: d.scoop, ok: g.scoop === d.scoop, bad: g.scoop && g.scoop !== d.scoop }, { id: d.soda, ok: g.soda === d.soda, bad: g.soda && g.soda !== d.soda }];
+    let x = 10 + lw;
+    const cw = 25;
+    chips.forEach((c, i) => {
+      if (i) { ctx.fillStyle = '#c9b79c'; ctx.beginPath(); ctx.arc(x - 1.5, cy, 1.2, 0, Math.PI * 2); ctx.fill(); }
+      Ar.shape(ctx, c.ok ? '#d8f3dc' : c.bad ? '#ffe3e3' : '#ffffff', p => p.roundRect(x + 1, cy - 11, cw - 4, 22, 6), { cel: false, lw: 1, ol: c.ok ? '#2ec27e' : c.bad ? '#e0524f' : '#d9ccb6' });
+      ctx.drawImage(Ar.iconSprite(c.id, 0.55).cv, x + (cw - 2) / 2 - 9.9, cy - 9.9, 19.8, 19.8);
+      if (c.ok) { Ar.shape(ctx, '#2ec27e', p => p.arc(x + cw - 5, cy - 9, 4.2, 0, Math.PI * 2), { cel: false, lw: 0.9 }); Ar.text(ctx, '✓', x + cw - 5, cy - 8.6, { size: 6.5 }); }
+      x += cw;
+    });
+    const F = SA.FOUNTAIN, tip = (SA.ING[d.soda].malt ? F.maltTip : F.tip) + (sh.perk.floatTip || 0);
+    Ar.text(ctx, (d.sig ? '♥ ' : '') + '+$' + tip + ' · +' + (SA.ING[d.soda].malt ? F.maltHearts : F.hearts) + '♥', Math.min(x + 34, 262), cy + 0.5, { size: 9, col: '#2a7ab8' });
+  }
+
   function drawSwitch(ctx, sh, t, y0) {
     const Ar = A(), P = Ar.P;
     const unlocked = SA.Career.s.rank >= 4;
@@ -524,7 +712,7 @@
     if (on) { ctx.save(); ctx.globalAlpha = 0.25 + 0.15 * Math.sin(t * 6); ctx.strokeStyle = P.pink; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x - 1.5, y - 1.5, w + 3, h + 3, 8); ctx.stroke(); ctx.restore(); }
   }
 
-  const GROUP_BG = { vessel: '#fff4e2', scoop: '#fff0f5', pizzasauce: '#ffe3f1', sauce: '#fbeee0', topping: '#eef8f3', trash: '#e6e9f0' };
+  const GROUP_BG = { vessel: '#fff4e2', scoop: '#fff0f5', pizzasauce: '#ffe3f1', sauce: '#fbeee0', topping: '#eef8f3', trash: '#e6e9f0', soda: '#e3f3fb' };
   function drawBar(ctx, sh, t) {
     const Ar = A(), P = Ar.P;
     const lay = barLayout(sh);
@@ -537,10 +725,13 @@
       if (!pressed) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.roundRect(b.x + 4, b.y + 2, b.w - 8, 4, 2); ctx.fill(); }
       const icon = Ar.iconSprite(b.id, 0.8);
       ctx.drawImage(icon.cv, b.x + b.w / 2 - 14.4, b.y + oy + 17 - 14.4, 28.8, 28.8);
-      const label = b.id === 'trash' ? 'TRASH' : SA.ING[b.id].short;
+      const label = b.id === 'trash' ? 'TRASH' : b.id === 'dump' ? 'DUMP' : SA.ING[b.id].short;
       Ar.text(ctx, label, b.x + b.w / 2, b.y + b.h - 9 + oy, { size: b.w < 40 ? 6.5 : 7.5, col: P.ink });
       if (SA.showKeys && b.key) Ar.text(ctx, b.key, b.x + 6, b.y + 7 + oy, { size: 6.5, col: '#a39377' });
-      if (b.disabled) { ctx.save(); ctx.globalAlpha = 0.62; ctx.fillStyle = P.navy3; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h - 2, 9); ctx.fill(); ctx.restore(); }
+      if (b.disabled || b.done) { ctx.save(); ctx.globalAlpha = b.done ? 0.4 : 0.62; ctx.fillStyle = P.navy3; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h - 2, 9); ctx.fill(); ctx.restore(); }
+    }
+    if (sh.fz && sh.fz.mode) { // a tab over the bar so the switch to fountain controls is obvious
+      pill(ctx, 46, K.barY - 2, '🥤 FOUNTAIN', '#fff', '#2a7ab8', 7);
     }
     if (sh.belt.secret) {
       const vs = lay.buttons.filter(b => b.group === 'vessel');
@@ -577,7 +768,7 @@
     const phase = sh.lastCall ? (sh.done ? 'CLOSED' : 'LAST CALL') : sh.phase.name;
     Ar.text(ctx, phase.length > 18 ? phase.slice(0, 17) + '…' : phase, 10, 29, { size: 7.5, align: 'left', col: sh.lastCall ? P.mad : (sh.rift ? P.pink : P.sky) });
     const st = sh.stats;
-    const earned = st.orderTips + st.matchBonus + st.hustle + st.catering;
+    const earned = st.orderTips + st.matchBonus + st.hustle + st.catering + st.soda + st.fav;
     Ar.text(ctx, SA.fmtMoney(earned), 158, 14, { size: 14, col: P.gold });
     if (sh.review && !sh.done) { // performance review: live star meter in place of the TIPS label
       const got = Math.min(3, sh.starRating().stars);
@@ -586,7 +777,12 @@
     const ch = sh.chain, m = SA.chainMult(ch.count);
     const chCol = ch.flash > 0 && Math.floor(t * 10) % 2 ? '#fff' : (m >= 2 ? '#ff7b39' : m > 1 ? P.gold : '#fff');
     Ar.text(ctx, m.toFixed(1) + '×', 218, 14, { size: 12, col: chCol });
-    Ar.text(ctx, ch.type && ch.count > 1 ? ch.type.toUpperCase() + ' ×' + ch.count : 'HUSTLE', 218, 29, { size: 7, col: P.sky });
+    if (ch.saved > 0) Ar.text(ctx, 'CHAIN SAVED!', 218, 29, { size: 7, col: '#8ff0e4' });
+    else Ar.text(ctx, ch.type && ch.count > 1 ? ch.type.toUpperCase() + ' ×' + ch.count : 'HUSTLE', 218, 29, { size: 7, col: P.sky });
+    if (sh.grace > 0 && ch.hold > 0 && ch.count >= 2) { // grace window: one other task won't break the chain
+      Ar.rr(ctx, 198, 34.5, 40, 2.2, 1.1, '#2f4170');
+      Ar.rr(ctx, 198, 34.5, 40 * ch.hold / sh.grace, 2.2, 1.1, '#8ff0e4');
+    }
     const cm = sh.comboMult();
     Ar.text(ctx, String(sh.combo), 274, 14, { size: 12, col: sh.combo >= 5 ? '#7bed9f' : '#fff' });
     Ar.text(ctx, 'COMBO ' + cm.toFixed(1) + '×', 274, 29, { size: 7, col: P.sky });
@@ -650,5 +846,5 @@
     lines.forEach((ln, i) => Ar.text(ctx, ln, x + 10, y + 12 + i * 12, { size, w: 700, col: P.ink, align: 'left' }));
   }
 
-  SA.Render = { draw, hitTest, barLayout, boothAt, toScreen, moodOf, drawGroup };
+  SA.Render = { draw, hitTest, barLayout, boothAt, toScreen, moodOf, drawGroup, traySpotX, drawDecorLive };
 })(window.SA);

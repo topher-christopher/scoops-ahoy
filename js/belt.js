@@ -97,6 +97,7 @@
       if (!c) return;
       c.state = 'build';
       c.build = { kind: 'icecream', vessel: v, scoops: [], sauce: null, toppings: [], over: false };
+      c.t0 = sh.t; // when the build started (the windbreaker's quick-trash grace)
       c.anim = 0.25;
       this.activeId = c.id;
       sh.flags.built = true;
@@ -108,6 +109,7 @@
       if (!c) return null;
       c.state = 'build';
       c.build = { kind: 'pizza', sauce: null, toppings: [], over: false };
+      c.t0 = this.sh.t;
       this.activeId = c.id;
       this.sh.flags.built = true;
       return c;
@@ -169,7 +171,7 @@
     dump(c, label) {
       c.fall = 0.001;
       if (c.id === this.activeId) this.activeId = null;
-      this.sh.onTrash(label, c.x);
+      this.sh.onTrash(label, c.x, c);
     }
 
     // ---- simulation -------------------------------------------------------

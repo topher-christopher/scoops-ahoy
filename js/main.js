@@ -70,9 +70,10 @@
   ];
   function drawAttract() {
     const A = SA.Art, F = SA.floorTop(), KT = SA.kitchenTop(), KK = SA.KITCHEN;
+    const look = SA.Career.look();
     ctx.fillStyle = A.P.navy; ctx.fillRect(0, 0, SA.W, SA.HUD_H);
-    A.blit(ctx, A.floorBG(SA.Career.s.decor, F - SA.HUD_H), 0, F);
-    A.blit(ctx, A.kitchenBG(), 0, KT);
+    A.blit(ctx, A.floorBG(look, F - SA.HUD_H), 0, F);
+    A.blit(ctx, A.kitchenBG(look), 0, KT);
     const off = (T * 18) % KK.spacing;
     for (let i = 0; i < 6; i++) {
       const x = KK.beltX0 + off + i * KK.spacing;
@@ -95,7 +96,8 @@
       if (state === 'shift' && !paused) shift.update(dt);
       SA.Render.draw(ctx, shift, T, paused ? 0 : dt, ui);
       checkDone();
-    } else drawAttract(dt);
+    } else if (state === 'reveal') drawReveal(dt);
+    else drawAttract(dt);
     requestAnimationFrame(loop);
   }
 
@@ -165,6 +167,11 @@
     copy: () => SA.UI.copyText(SA.UI.scorecard(lastStub())).then(ok => SA.UI.toast(ok ? 'Scorecard copied!' : 'Copy failed: select the text instead')),
     share: () => { SA.Audio.play('click'); if (lastStub()) SA.ShareCard.open(lastStub(), _lastRes || { promoted: [], stars: 0 }); },
     rift: (el) => { SA.Career.s.riftMode = el.checked; SA.Career.save(); SA.UI.hub(); },
+    zone: (el) => { if (SA.Career.setZone(el.dataset.id)) { SA.Audio.play('click'); SA.UI.hub(true); } else SA.Audio.play('full'); },
+    locker: () => { SA.Audio.play('click'); SA.UI.shop(false, 'locker'); },
+    reveal: (id) => startReveal(id),
+    'reno-done': () => { SA.Audio.play('click'); state = 'hub'; reveal = null; SA.UI.shop(false, 'reno'); },
+    'notice-ok': () => { SA.Career.s.notices = []; SA.Career.save(); SA.UI.hub(true); },
     'opt-music': (el) => { SA.Career.s.settings.music = el.checked; SA.Career.save(); applySettings(); },
     'opt-sfx': (el) => { SA.Career.s.settings.sfx = el.checked; SA.Career.save(); applySettings(); },
     'opt-haptics': (el) => { SA.Career.s.settings.haptics = el.checked; SA.Career.save(); if (el.checked) SA.buzz(20); },
@@ -176,6 +183,62 @@
     'dev-day': () => { devShiftDays(1); SA.UI.hub(); },
     'dev-away': () => { devShiftDays(3); SA.UI.hub(); },
   });
+
+  // ---------------------------------------------------------------------------
+  // Renovation reveal: the parlor before, a sparkle sweep, then the parlor after (with a slow push-in),
+  // and the chapter's postcard for the breakroom corkboard.
+  let reveal = null;
+  function startReveal(id) {
+    const C = SA.Career, after = C.look('parlor');
+    const beforeReno = Object.assign({}, after.reno); delete beforeReno[id];
+    const before = Object.assign({}, after, { reno: beforeReno, vip: beforeReno.lights ? after.vip : [] });
+    reveal = { id, before, after, t: 0, dur: 2.6, shown: false };
+    state = 'reveal';
+    SA.UI.hide();
+    SA.Audio.play('reveal');
+  }
+  function drawReveal(dt) {
+    const A = SA.Art, F = SA.floorTop(), r = reveal;
+    r.t += dt;
+    const k = SA.clamp((r.t - 0.5) / 1.4, 0, 1); // wipe progress
+    const zoom = 1.12 - 0.12 * SA.clamp(r.t / r.dur, 0, 1);
+    ctx.fillStyle = A.P.navy; ctx.fillRect(0, 0, SA.W, SA.H);
+    A.blit(ctx, A.kitchenBG(SA.Career.look()), 0, SA.kitchenTop());
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, SA.HUD_H, SA.W, SA.kitchenTop() - SA.HUD_H); ctx.clip();
+    ctx.translate(SA.W / 2, F + 150); ctx.scale(zoom, zoom); ctx.translate(-SA.W / 2 - (1 - k) * 14, -150);
+    const parlor = look => { // the background, the empty booths in their upholstery, and the live decor
+      A.blit(ctx, A.floorBG(look, F - SA.HUD_H), 0, 0);
+      SA.Render.drawDecorLive(ctx, T, look);
+      const uph = look.reno.velvet ? 2 : look.reno.vinyl ? 1 : 0;
+      for (const b of SA.BOOTHS) {
+        if (SA.Career.s.rank < b.rank) continue;
+        const bb = Object.assign({}, b, { uph: b.kind === 'stool' ? 0 : uph });
+        A.blit(ctx, A.boothBack(bb), b.x, b.y); A.blit(ctx, A.boothFront(bb), b.x, b.y);
+      }
+    };
+    parlor(r.before);
+    const wx = k * SA.W;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, -(F - SA.HUD_H), wx, SA.H); ctx.clip();
+    parlor(r.after);
+    ctx.restore();
+    if (k > 0 && k < 1) { // the sparkle sweep
+      ctx.save(); ctx.fillStyle = '#fff6c2';
+      for (let i = 0; i < 26; i++) {
+        const y = -40 + (i * 53) % 340, x = wx + Math.sin(i * 7.1 + r.t * 9) * 8;
+        ctx.globalAlpha = 0.5 + 0.5 * Math.sin(r.t * 14 + i);
+        ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 1.2, y - 1.2); ctx.lineTo(x + 4, y); ctx.lineTo(x + 1.2, y + 1.2); ctx.lineTo(x, y + 4); ctx.lineTo(x - 1.2, y + 1.2); ctx.lineTo(x - 4, y); ctx.lineTo(x - 1.2, y - 1.2); ctx.closePath(); ctx.fill();
+      }
+      ctx.globalAlpha = 0.35; ctx.fillStyle = '#ffffff'; ctx.fillRect(wx - 3, -60, 6, 400);
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.fillStyle = A.P.navy; ctx.fillRect(0, 0, SA.W, SA.HUD_H);
+    const reno = SA.RENOS.find(x => x.id === r.id);
+    A.text(ctx, 'CHAPTER ' + reno.ch + (reno.step ? ' · PART ' + reno.step : ''), SA.W / 2, 14, { size: 9, col: A.P.sky });
+    A.text(ctx, k < 1 ? 'RENOVATING…' : 'TA-DA!', SA.W / 2, 29, { size: 12, col: A.P.gold });
+    if (r.t >= r.dur && !r.shown) { r.shown = true; SA.UI.postcard(reno); SA.Audio.play('promote'); }
+  }
 
   let _lastStub = null, _lastRes = null;
   // dev: pretend n days have passed (moves every saved date back)
@@ -199,7 +262,13 @@
 
   function pressBtn(btn) {
     if (btn.id === 'trash') { shift.belt.trash(); return; }
+    if (btn.id === 'dump') { shift.tapFountain(); return; }
     const id = btn.id, cat = SA.ING[id].cat, belt = shift.belt;
+    if (shift.fz.mode) { // at the soda fountain
+      if (cat === 'scoop') shift.fountainScoop(id);
+      else if (cat === 'soda') shift.fountainSoda(id);
+      return;
+    }
     if (btn.disabled) {
       if (cat === 'vessel') belt.tapVessel(id);
       else { shift.float('SAUCES ARE FOR SCOOPS - USE PIZZA SAUCE', 180, SA.KITCHEN.beltY - 60, '#fff', false, 'k'); SA.Audio.play('full'); }
@@ -216,6 +285,8 @@
     switch (z.type) {
       case 'btn': pressBtn(z.btn); return true;
       case 'switch': shift.toggleSwitch(); return true;
+      case 'fountain': shift.tapFountain(); return true;
+      case 'samples': shift.useSamples(); return true;
       case 'trash': shift.belt.trash(); return true;
       case 'ticket': shift.focus = z.ticket.id; SA.Audio.play('click'); return true;
       case 'strip': shift.cycleFocus(); return true;
@@ -237,6 +308,7 @@
         break;
       }
       case 'pass': shift.queueTask({ kind: 'pass', ready: z.ready, slot: z.ready.slot }); break;
+      case 'drink': shift.queueTask({ kind: 'drink', item: z.item }); break;
       case 'passEmpty': case 'dish': shift.queueTask({ kind: 'dish' }); break;
       case 'locked': shift.float('UNLOCKS AT ' + SA.RANKS[z.booth.rank - 1].title.toUpperCase(), z.booth.x + z.booth.w / 2, z.booth.y + 40, SA.Art.P.gold); break;
       case 'floor': shift.selected = null; break;
@@ -296,9 +368,11 @@
     SA.Audio.init();
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { setPaused(!paused); e.preventDefault(); return; }
     if (paused || shift.done) return;
-    if (e.key === ' ' || e.key === 'Backspace') { shift.belt.trash(); e.preventDefault(); return; }
+    if (e.key === ' ' || e.key === 'Backspace') { if (shift.fz.mode) shift.tapFountain(); else shift.belt.trash(); e.preventDefault(); return; }
     if (e.key === 'Tab') { shift.cycleFocus(); e.preventDefault(); return; }
     if (e.key === 'b' || e.key === 'B') { shift.toggleSwitch(); return; }
+    if (e.key === 'f' || e.key === 'F') { shift.tapFountain(); return; }
+    if (e.key === 'g' || e.key === 'G') { shift.useSamples(); return; }
     if (e.repeat) return;
     const k = e.key.toUpperCase();
     const btn = SA.Render.barLayout(shift).buttons.find(b => b.key === k);
@@ -313,6 +387,7 @@
   SA.debug = {
     get shift() { return shift; },
     get state() { return state; },
+    startReveal,
     startShift, punchOut, goHub,
     // advance the simulation deterministically (used for testing when rAF is throttled)
     step(seconds) {

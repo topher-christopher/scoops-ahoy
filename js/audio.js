@@ -75,6 +75,12 @@
     buy() { tone(N(24), 0.08, 'square', 0.08); tone(N(31), 0.16, 'square', 0.08, 0.07); noise(0.05, 0.08, 5000, 0.02); },
     paper() { noise(0.05, 0.05, 6000); },
     full() { tone(220, 0.08, 'square', 0.08); tone(220, 0.08, 'square', 0.08, 0.1); },
+    // soda fountain, podium, renovations
+    glass() { tone(N(31), 0.12, 'sine', 0.12); tone(N(38), 0.2, 'sine', 0.06, 0.02); },
+    tap() { noise(0.08, 0.1, 1500, 0, 'bandpass'); tone(260, 0.06, 'square', 0.05); },
+    fizz() { noise(0.45, 0.12, 6000); noise(0.3, 0.06, 3000, 0.1, 'bandpass'); tone(N(28), 0.08, 'sine', 0.06, 0.05, N(35)); },
+    samples() { [0, 4, 7].forEach((s, i) => tone(N(s + 24), 0.1, 'triangle', 0.12, i * 0.06)); noise(0.05, 0.06, 5000, 0.18); },
+    reveal() { for (let i = 0; i < 10; i++) tone(N(24 + (i * 5) % 19), 0.12, 'sine', 0.07, 0.4 + i * 0.12); noise(1.4, 0.03, 7000, 0.4); },
   };
 
   function play(name, arg) {
