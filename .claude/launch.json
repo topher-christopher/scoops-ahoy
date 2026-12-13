@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "scoops-ahoy",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["tools/devserver.py", "8085"],
+      "port": 8085
+    }
+  ]
+}

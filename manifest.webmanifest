@@ -1,0 +1,16 @@
+{
+  "name": "Scoops Ahoy: Starcourt Shift",
+  "short_name": "Scoops Ahoy",
+  "description": "A 1985 mall ice-cream parlor shift: seat guests, build sundaes on the conveyor, climb the career ladder.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#16213d",
+  "theme_color": "#1f2d52",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
