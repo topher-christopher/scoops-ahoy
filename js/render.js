@@ -100,11 +100,10 @@
       const sp = L.samples;
       if (Math.abs(x - sp.x) <= sp.w / 2 + 4 && Math.abs(fy - sp.y) <= sp.h / 2 + 5) return { type: 'samples' };
     }
-    // queued guests (later = lower on screen, so check from the back of the line)
-    for (let i = sh.queue.length - 1; i >= 0; i--) {
-      const p = sh.queue[i];
-      if (Math.abs(x - p.x) <= 20 && fy >= p.y - 50 && fy <= p.y + 4) return { type: 'party', party: p };
-    }
+    // queued guests: where two overlap, the lower one is drawn in front, so it wins the tap
+    let qp = null;
+    for (const p of sh.queue) if (Math.abs(x - p.x) <= 20 && fy >= p.y - 50 && fy <= p.y + 4 && (!qp || p.y > qp.y)) qp = p;
+    if (qp) return { type: 'party', party: qp };
     const ps = L.pass, pw = sh.passSlots * ps.slotW;
     if (x >= ps.x && x < ps.x + pw && fy >= ps.y - 34) {
       const slot = Math.floor((x - ps.x) / ps.slotW);
@@ -370,15 +369,32 @@
     }
   }
 
+  // The pick-up counter. A bigger order collects here dessert by dessert: finished ones solid,
+  // the ones still on the belt as faded previews, and an amber "1/2" until it's all made.
   function drawPass(ctx, sh) {
-    const Ar = A();
+    const Ar = A(), P = Ar.P;
     const ps = L.pass;
     for (const r of sh.pass) {
       const sx = ps.x + r.slot * ps.slotW + ps.slotW / 2;
-      Ar.drawBuild(ctx, r.ticket.items[0].recipe, sx, ps.y + 7, 0.55);
+      const items = r.ticket.items, n = items.length, made = items.filter(i => i.done).length;
+      if (r.flash > 0) { // the whole order just came together
+        ctx.save(); ctx.globalAlpha = Math.min(1, r.flash * 1.5) * 0.8; ctx.fillStyle = '#fff6c2';
+        ctx.beginPath(); ctx.ellipse(sx, ps.y + 2, 17, 20, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+      if (n === 1) Ar.drawBuild(ctx, items[0].recipe, sx, ps.y + 7, 0.55);
+      else {
+        const gap = Math.min(11, 26 / (n - 1)), sc = n > 2 ? 0.4 : 0.46;
+        items.forEach((it, i) => {
+          const ix = sx + (i - (n - 1) / 2) * gap;
+          if (!it.done) { ctx.save(); ctx.globalAlpha = 0.28; }
+          Ar.drawBuild(ctx, it.recipe, ix, ps.y + 7, sc);
+          if (!it.done) ctx.restore();
+        });
+      }
       Ar.shape(ctx, r.ticket.color, p => p.roundRect(sx - 9, ps.y + 15, 18, 13, 4), { cel: false, lw: 1.1 });
       Ar.text(ctx, r.ticket.label, sx, ps.y + 21.5, { size: 8.5 });
-      if (r.ticket.items.length > 1) pill(ctx, sx + 11, ps.y - 18, '×' + r.ticket.items.length, '#fff', Ar.P.ink, 7);
+      if (r.partial) pill(ctx, sx, ps.y - 22, made + '/' + n, P.ink, '#ffc94d', 7.5);
+      else if (n > 1) pill(ctx, sx + 11, ps.y - 18, '×' + n, '#fff', P.ink, 7);
     }
   }
 
@@ -560,7 +576,14 @@
     let idx = tk.items.findIndex(i => !i.done);
     if (idx < 0) idx = n - 1;
     const it = tk.items[idx], r = it.recipe;
-    if (n > 1) Ar.text(ctx, (idx + 1) + '/' + n, x + w - 5, y + 7, { size: 7.5, col: headCol, align: 'right' });
+    if (n > 1) { // one dot per dessert: ✓ made (already on the counter), ring = making now, empty = still to do
+      for (let i = 0; i < n; i++) {
+        const dx = x + w - 6 - (n - 1 - i) * 8.5, dy = y + 6.5, it2 = tk.items[i];
+        if (it2.done) { Ar.shape(ctx, '#2ec27e', p => p.arc(dx, dy, 3.4, 0, Math.PI * 2), { cel: false, lw: 0.8, ol: '#fff' }); Ar.text(ctx, '✓', dx, dy + 0.4, { size: 5 }); }
+        else if (i === idx) Ar.shape(ctx, '#ffd23f', p => p.arc(dx, dy, 3.4, 0, Math.PI * 2), { cel: false, lw: 1.1, ol: '#fff' });
+        else Ar.shape(ctx, 'rgba(255,255,255,0.35)', p => p.arc(dx, dy, 3, 0, Math.PI * 2), { cel: false, lw: 0.9, ol: '#fff' });
+      }
+    }
     const hid = (!it.revealed && it.hidden >= 0) ? it.hidden : -1;
 
     // picture on the left
@@ -834,7 +857,7 @@
     const w = 214, h = lines.length * 12 + 12;
     const x = SA.clamp(at.x - w / 2, 6, SA.W - w - 6);
     let y = at.y + 12;
-    const below = y + h < SA.H - 4 && !(at0.zone === 'k' && at0.y >= K.barY);
+    const below = !hint.above && y + h < SA.H - 4 && !(at0.zone === 'k' && at0.y >= K.barY);
     if (!below) y = at.y - h - 12;
     y += Math.sin(t * 4) * 1.5;
     Ar.shape(ctx, '#fff7d6', p => {

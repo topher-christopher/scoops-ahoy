@@ -307,7 +307,9 @@
         else shift.queueTask({ kind: 'booth', booth: b });
         break;
       }
-      case 'pass': shift.queueTask({ kind: 'pass', ready: z.ready, slot: z.ready.slot }); break;
+      case 'pass':
+        if (z.ready.partial) { shift.float('MAKE THE REST FIRST', SA.LAYOUT.pass.x + z.ready.slot * SA.LAYOUT.pass.slotW + 17, SA.LAYOUT.pass.y - 40, '#bde0fe'); SA.Audio.play('full'); break; }
+        shift.queueTask({ kind: 'pass', ready: z.ready, slot: z.ready.slot }); break;
       case 'drink': shift.queueTask({ kind: 'drink', item: z.item }); break;
       case 'passEmpty': case 'dish': shift.queueTask({ kind: 'dish' }); break;
       case 'locked': shift.float('UNLOCKS AT ' + SA.RANKS[z.booth.rank - 1].title.toUpperCase(), z.booth.x + z.booth.w / 2, z.booth.y + 40, SA.Art.P.gold); break;

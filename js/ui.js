@@ -391,7 +391,8 @@
       '<section><h3>⚓ Front of House — the floor</h3><ol>' +
       '<li><b>Seat guests:</b> drag a waiting party from the line by the door onto a booth (or tap the party, then tap a booth). Matching party size to booth size pays a <b>+$8 Table Match Bonus</b>. The café stool fits 1, booths fit 2, the corner booth fits 4.</li>' +
       '<li><b>Take orders:</b> when a hand goes up, tap the booth. Your sailor walks over and clips a ticket on the rail (max 3 tickets).</li>' +
-      '<li><b>Pick up &amp; serve:</b> finished orders appear on the <b>PICK UP</b> counter. Tap one to grab it, then tap the booth to serve. Your sailor carries two things at once.</li>' +
+      '<li><b>Pick up &amp; serve:</b> finished orders appear on the <b>PICK UP</b> counter. Tap one to grab it, then tap the booth to serve. Your sailor carries two things at once. A bigger order collects on the counter one dessert at a time (an amber <b>1/2</b>, with the rest shown faded); pick it up once it says <b>×2</b>.</li>' +
+      '<li><b>The line</b> by the door runs top to bottom: newcomers join at the top, and the guest at the bottom has waited longest. Seating anyone calms them down a little, so even a guest who waited too long gives you time to take their order.</li>' +
       '<li><b>Bus tables:</b> tap dirty tables to clear them. Bowls go back to the dish tub whenever you visit the counter.</li>' +
       '<li><b>Hustle Chain:</b> repeat the same kind of action (seat→seat, serve→serve, bus→bus) to climb 1.0x → 1.2x → 1.5x → 2.0x.</li>' +
       '<li><b>Patience:</b> guests lose hearts while waiting. Serving with 4+ hearts adds a <b>+$4 Gold Service Tip</b>. At zero hearts they walk out.</li>' +

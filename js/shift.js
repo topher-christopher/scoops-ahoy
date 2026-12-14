@@ -133,6 +133,7 @@
       if (this.chain.saved > 0) this.chain.saved -= dt;
       if (this.chain.hold > 0) this.chain.hold = Math.max(0, this.chain.hold - dt);
       if (this.fz.flash > 0) this.fz.flash -= dt;
+      for (const r of this.pass) if (r.flash > 0) r.flash -= dt;
       for (const f of this.fx) f.t += dt;
       this.fx = this.fx.filter(f => f.t < f.dur);
       if (this.done) { this.doneT += dt; this.belt.update(dt); return; }
@@ -181,6 +182,7 @@
       if (this.lastCall && (this.floorClear() || this.lastCallT > 150)) {
         this.done = true; this.doneT = 0;
         this.tickets = [];
+        this.pass = this.pass.filter(r => !r.partial);
         if (this.stats.walkouts === 0 && this.stats.served > 0) this.goalEvent('perfect', null, 1);
         this.showBanner('SHIFT COMPLETE', 'PUNCH OUT TO PRINT YOUR PAYSTUB', 999);
         SA.Audio.play('promote');
@@ -419,6 +421,8 @@
       this.layoutQueue();
       b.party = p; p.booth = b; p.state = 'toSeat';
       p.tx = b.ax; p.ty = b.ay;
+      const calm = Math.min(p.max, SA.SEAT_CALM);
+      if (p.hearts < calm) { p.hearts = calm; p.flash = 0.8; this.float('♥ SETTLING IN', b.x + b.w / 2, b.y + 54, '#ff9db5'); }
       const mult = this.action('seat');
       if (p.size === b.cap) {
         this.goalEvent('match', null, 1);
@@ -570,6 +574,7 @@
       }
       if (task.kind === 'pass') {
         const r = task.ready;
+        if (r && r.partial) { this.float('STILL MAKING THE REST OF IT', sv.x, sv.y - 66, '#bde0fe'); SA.Audio.play('full'); return; }
         if (r && this.pass.indexOf(r) >= 0) {
           const hi = sv.hands.indexOf(null);
           if (hi < 0) { this.float('HANDS FULL!', sv.x, sv.y - 66, '#ffb3c1'); SA.Audio.play('full'); return; }
@@ -675,9 +680,25 @@
       SA.Audio.play('good');
       const allDone = tk.items.every(i => i.done);
       const ps = SA.LAYOUT.pass;
-      if (!allDone) {
+      if (!allDone && tk.catering) {
         this.belt.flyers.push({ recipe: it.recipe, x0: coaster.x, y0: SA.Belt.BELT_Y, x1: this.ticketX(tk) + SA.railGeom(this.railMax).w / 2, y1: 44, zone: 'k', t: 0, dur: 0.4 });
         return;
+      }
+      if (!tk.catering) {
+        // every finished dessert goes straight to the pick-up counter, and the order waits there
+        // (with a faded preview of what's still coming) until all of it is made
+        let ready = this.pass.find(r => r.ticket === tk);
+        if (!ready) { ready = { id: this.uid(), ticket: tk, party: tk.party, slot: this.freePassSlot(), partial: true }; this.pass.push(ready); }
+        this.belt.flyers.push({ recipe: it.recipe, x0: coaster.x, y0: SA.Belt.BELT_Y, x1: ps.x + ready.slot * ps.slotW + ps.slotW / 2, y1: ps.y + 6, zone: 'f', t: 0, dur: 0.45 });
+        const n = tk.items.length, made = tk.items.filter(i => i.done).length;
+        if (!allDone) {
+          const next = tk.items.findIndex(i => !i.done) + 1;
+          this.float(made + ' OF ' + n + ' ON THE COUNTER · NOW MAKE #' + next, 180, SA.Belt.BELT_Y - 58, '#bde0fe', false, 'k');
+          this.float('BOOTH ' + tk.label + ': ' + made + ' OF ' + n + ' READY', ps.x + ps.w / 2, ps.y - 40, '#bde0fe');
+          return;
+        }
+        ready.partial = false; ready.flash = 1;
+        this.float('ORDER UP! BOOTH ' + tk.label + (n > 1 ? ' · ALL ' + n + ' READY' : ''), ps.x + ps.w / 2, ps.y - 40, '#ffffff');
       }
       tk.comboMult = cm;
       const ti = this.tickets.indexOf(tk);
@@ -690,13 +711,7 @@
         this.float('VIP CATERING +$' + tip, 180, 40, SA.Art.P.gold, true, 'k');
         this.belt.flyers.push({ recipe: it.recipe, x0: coaster.x, y0: SA.Belt.BELT_Y, x1: 28, y1: 40, zone: 'f', t: 0, dur: 0.45 });
         SA.Audio.play('cash');
-        return;
       }
-      const slot = this.freePassSlot();
-      const ready = { id: this.uid(), ticket: tk, party: tk.party, slot };
-      this.pass.push(ready);
-      this.belt.flyers.push({ recipe: it.recipe, x0: coaster.x, y0: SA.Belt.BELT_Y, x1: ps.x + slot * ps.slotW + ps.slotW / 2, y1: ps.y + 6, zone: 'f', t: 0, dur: 0.45 });
-      this.float('ORDER UP! BOOTH ' + tk.label, ps.x + ps.w / 2, ps.y - 40, '#ffffff');
     }
 
     onTrash(label, x, c) {
@@ -956,16 +971,17 @@
       const servingBooth = () => { const h = this.server.hands.find(k => k && k.kind === 'order'); return h && h.ready.party && h.ready.party.booth ? h.ready.party.booth : this.booths[0]; };
       const dirtyBooth = () => this.booths.find(b => b.dirty) || this.booths[0];
       const list = [
-        { id: 'seat', when: () => this.queue.some(p => p.state === 'queue'), done: () => this.flags.seated, text: 'Drag waiting guests onto an empty booth. Match the party size for +$8!', at: () => ({ x: 30, y: 100, zone: 'f' }) },
+        { id: 'seat', when: () => this.queue.some(p => p.state === 'queue'), done: () => this.flags.seated, text: 'Drag waiting guests onto an empty booth. Match the party size for +$8!', at: () => { const p = this.queue.find(q => q.state === 'queue'); return { x: 30, y: (p ? p.y : 228) + 4, zone: 'f' }; } },
         { id: 'order', when: () => this.parties.some(p => p.state === 'ready'), done: () => this.flags.ordered, text: 'A raised hand means they are ready. Tap the booth to take their order.', at: () => { const b = readyBooth(); return { x: b.x + b.w / 2, y: b.y + b.h, zone: 'f' }; } },
         { id: 'build', when: () => this.tickets.length > 0, done: () => this.flags.built, text: 'Build the ticket: tap a vessel, then scoops bottom-to-top, then sauce and toppings before it reaches the pass.', at: () => ({ x: 100, y: SA.KITCHEN.barY + 2, zone: 'k' }) },
-        { id: 'pickup', when: () => this.pass.length > 0, done: () => this.flags.picked, text: 'Order up! Tap the finished order on the pass counter to pick it up.', at: () => { const ps = SA.LAYOUT.pass, r = this.pass[0]; return { x: ps.x + (r ? r.slot : 2) * ps.slotW + ps.slotW / 2, y: ps.y - 20, zone: 'f' }; } },
+        { id: 'pickup', when: () => this.pass.some(r => !r.partial), done: () => this.flags.picked, text: 'Order up! Tap the finished order on the pass counter to pick it up.', at: () => { const ps = SA.LAYOUT.pass, r = this.pass.find(k => !k.partial); return { x: ps.x + (r ? r.slot : 2) * ps.slotW + ps.slotW / 2, y: ps.y - 20, zone: 'f' }; } },
         { id: 'serve', when: () => this.server.hands.some(h => h && h.kind === 'order'), done: () => this.flags.served, text: 'Now tap their booth to serve it. Fast service earns gold tips.', at: () => { const b = servingBooth(); return { x: b.x + b.w / 2, y: b.y + b.h, zone: 'f' }; } },
         { id: 'bus', when: () => this.booths.some(b => b.dirty), done: () => this.flags.bussed, text: 'Dirty bowls block new guests. Tap the table to bus it.', at: () => { const b = dirtyBooth(); return { x: b.x + b.w / 2, y: b.y + b.h, zone: 'f' }; } },
       ];
       // new-feature tips show the first time each feature comes up, whatever your shift count
       const fl = SA.LAYOUT.floats, FB = SA.FOUNTAIN_BOX;
       const feats = [
+        { id: 'partial', above: true, when: () => this.pass.some(r => r.partial), done: () => !this.pass.some(r => r.partial), text: 'Part of a bigger order is on the counter. Make the rest on the belt, then pick it all up together.', at: () => { const ps = SA.LAYOUT.pass, r = this.pass.find(k => k.partial); return { x: ps.x + (r ? r.slot : 2) * ps.slotW + ps.slotW / 2, y: ps.y - 30, zone: 'f' }; } },
         { id: 'float', when: () => this.fountainOn && !this.fz.mode && !!this.fountainTarget(), done: () => this.flags.fountain, text: 'A guest wants a float (the glass by their booth)! Tap the chrome fountain to set out a frosted glass.', at: () => ({ x: FB.x + FB.w / 2, y: FB.y + 4, zone: 'k' }) },
         { id: 'floatBuild', when: () => this.fz.mode, done: () => this.flags.floatMade || !this.fz.mode, text: 'Drop their scoop, then pull their soda tap. The strip shows what they asked for.', at: () => ({ x: 180, y: SA.KITCHEN.barY + 2, zone: 'k' }) },
         { id: 'floatServe', when: () => this.fz.tray.length > 0, done: () => this.flags.floatPicked, text: 'Float up! Tap it on the counter, then tap their booth. Floats restore hearts and add a tip.', at: () => ({ x: fl.x + fl.w / 2, y: fl.y - 20, zone: 'f' }) },

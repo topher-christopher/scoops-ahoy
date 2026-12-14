@@ -257,6 +257,9 @@ window.SA = window.SA || {};
   SA.SCHED_PER_DAY = 2;
   SA.SCHED_CAP = 6;
   SA.WELCOME_BACK = 150; // bonus on the first shift after 2+ days away
+  // Sitting down calms a guest: anyone seated with fewer hearts is topped up to this many, so a guest
+  // who waited too long in line still gives you time to take their order instead of storming out.
+  SA.SEAT_CALM = 2;
 
   // Every weekday has its own flavour. Effects are mild; none changes the pay rates.
   // custMul: customer weight multipliers. vessel: vessel weight multipliers. scoops / tops: order-size weights.
@@ -329,7 +332,9 @@ window.SA = window.SA || {};
 
   SA.LAYOUT = {
     door: { x: 28, y: 42 },
-    queueSlots: [{ x: 30, y: 96 }, { x: 30, y: 140 }, { x: 30, y: 184 }, { x: 30, y: 228 }],
+    // the line by the door: slot 0 is the FRONT (bottom of the column), newcomers join at the top by the
+    // door, so nobody walks past the people already waiting
+    queueSlots: [{ x: 30, y: 228 }, { x: 30, y: 184 }, { x: 30, y: 140 }, { x: 30, y: 96 }],
     counter: { x: 128, y: 252, w: 232, h: 48 },
     pass: { x: 132, y: 252, w: 170, h: 48, slots: 5, slotW: 34 },
     // once the soda fountain is in, the pass keeps 4 slots and its 5th spot becomes the float tray
