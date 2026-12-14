@@ -29,6 +29,7 @@
       // where you clocked in (After-Hours Rift shifts are always in the main parlor)
       this.zone = this.rift ? SA.ZONES[0] : C.zoneDef();
       this.reno = Object.assign({}, s.reno);
+      this.decor = Object.assign({}, s.decor); // decor perks (Ocean of Flavors board, Floats & Shakes signs)
       const zb = this.zone.booths || {}, zc = this.zone.colors || {};
       const uph = this.reno.velvet ? 2 : this.reno.vinyl ? 1 : 0;
       const dress = b => Object.assign({}, b, zb[b.id] || {}, zc[b.id] ? { color: zc[b.id] } : {}, { uph: b.kind === 'stool' ? 0 : uph });
@@ -55,7 +56,8 @@
       this.stats = {
         orderTips: 0, matchBonus: 0, hustle: 0, catering: 0, served: 0, secret: 0, walkouts: 0, trashed: 0,
         bestCombo: 0, dirtySec: 0, criticRave: false, criticWalk: false, speedServes: 0, turnedAway: 0, orders: 0, bestChain: 0,
-        soda: 0, floats: 0, spilled: 0, fav: 0, favServed: 0, samples: 0, tele: 0, loyal: {},
+        soda: 0, floats: 0, spilled: 0, spillFee: 0, fav: 0, favServed: 0, samples: 0, tele: 0, hosted: 0, loyal: {},
+        wrong: 0, wrongFee: 0, rescued: 0,
       };
       // soda fountain: the float tray on the counter replaces the pass's 5th slot
       this.fountainOn = s.rank >= SA.FOUNTAIN.rank;
@@ -68,6 +70,17 @@
       // host podium: velvet rope slows the line; the Palace Arcade cabinet keeps it entertained
       this.queueMul = this.reno.cabinet ? 0 : (s.gear.rope ? 0.75 : 1);
       this.samples = { owned: !!s.gear.samples, ready: false };
+      // the Podium Host walks a guest who has waited a few seconds to a booth that fits them exactly
+      this.host = s.gear.host ? { cd: 3, wave: 0, note: 0, booth: null, mode: null, x: 0, y: 0, tx: 0, ty: 0 } : null;
+      this.dragging = null; // the party the player is dragging right now (the host leaves them alone)
+      // Ship's Galley Whites: finished desserts skip the rest of the belt
+      this.express = !!this.perk.express;
+      // complete pin sets on the staff ID add a little to every tip
+      this.pinPct = C.pinBonus();
+      // Boardwalk Lifeguard: guests who would walk out get rescued, a couple of times a shift
+      this.rescues = this.perk.rescue || 0;
+      // Ship's Wheel Chandelier: a mistake halves the combo instead of zeroing it
+      this.cushion = !!this.decor.chandelier;
       // loyalty punch-card levels at clock-in
       this.loyalLv = {};
       for (const t in SA.CUSTOMERS) this.loyalLv[t] = C.loyaltyLevel(t);
@@ -90,6 +103,8 @@
       this.theme = C.theme();
       this.daily = C.daily();
       this.special = this.daily.special;
+      // how often guests ask for floats: the Floats & Shakes signs, and Family Sunday
+      this.floatMul = (this.decor.signs ? 1.25 : 1) * (this.theme.floats || 1);
       this.review = C.reviewInfo();
       this.welcome = C.welcomeBack();
       // goals: progress made during this shift (added to the day's progress at punch-out)
@@ -173,6 +188,7 @@
       }
 
       this.updateParties(dt);
+      this.updateHost(dt);
       this.updateServer(dt);
       this.updateFountain(dt);
       this.belt.update(dt);
@@ -367,6 +383,7 @@
       const decayBase = this.type.patience * this.phase.decay * (1 + 0.25 * this.diff) * (this.theme.decay || 1) *
         (this.zone.decay || 1) * (this.reno.juke ? 0.88 : 1);
       const cush = this.gear.cushions ? 0.85 : 1;
+      const board = this.decor.flavors ? 0.8 : 1; // Ocean of Flavors: a raised hand waits longer
       const qd = decayBase * this.queueMul / 18;
       const anyDirty = this.booths.some(b => b.dirty);
       for (const p of this.parties) {
@@ -383,22 +400,24 @@
         const seat = p.booth ? cush * (p.booth.uph === 2 ? 0.8 : p.booth.uph === 1 ? 0.9 : 1) : cush; // Ch. 2 upholstery
         switch (p.state) {
           case 'arrive': if (arrived) p.state = 'queue'; p.hearts -= dt * qd; break;
-          case 'queue': p.hearts -= dt * qd; break;
+          case 'queue': p.hearts -= dt * qd; p.qT = (p.qT || 0) + dt; break;
           case 'toSeat': if (arrived) { p.state = 'read'; p.t = p.T.read * (this.typeId === 'closing' ? 0.8 : 1) * (this.zone.read || 1); } break;
           case 'read': p.t -= dt; if (p.t <= 0) p.state = 'ready'; break;
-          case 'ready': p.hearts -= dt * decayBase * seat * crit / 12; break;
+          case 'ready': p.hearts -= dt * decayBase * seat * crit * board / 12; break;
           case 'waitFood':
             p.hearts -= dt * decayBase * seat * crit / 21;
             // getting impatient? they might ask for a float to tide them over
             if (this.fountainOn && !p.drink && !p.drinkRolled && p.hearts < p.max * 0.45) {
               p.drinkRolled = true;
-              if (Math.random() < SA.FOUNTAIN.rescueChance) this.requestDrink(p);
+              if (Math.random() < Math.min(0.9, SA.FOUNTAIN.rescueChance * this.floatMul)) this.requestDrink(p);
             }
             break;
           case 'eat': p.t -= dt; if (p.t <= 0) this.partyLeaves(p); break;
           case 'leave': if (arrived) p.gone = true; break;
         }
-        if (p.hearts <= 0 && ['arrive', 'queue', 'read', 'ready', 'waitFood'].indexOf(p.state) >= 0) this.walkout(p);
+        if (p.hearts <= 0 && ['arrive', 'queue', 'read', 'ready', 'waitFood'].indexOf(p.state) >= 0) {
+          if (this.rescues > 0) this.rescue(p); else this.walkout(p);
+        }
       }
       this.parties = this.parties.filter(p => !p.gone);
     }
@@ -407,7 +426,7 @@
       return !!p && (p.state === 'queue' || p.state === 'arrive') && !b.party && !b.dirty && b.cap >= p.size;
     }
 
-    seat(p, b) {
+    seat(p, b, byHost) {
       if (!this.canSeat(p, b)) {
         let why = 'CAN\'T SEAT THERE';
         if (b.dirty) why = 'BUS THAT TABLE FIRST';
@@ -423,17 +442,50 @@
       p.tx = b.ax; p.ty = b.ay;
       const calm = Math.min(p.max, SA.SEAT_CALM);
       if (p.hearts < calm) { p.hearts = calm; p.flash = 0.8; this.float('♥ SETTLING IN', b.x + b.w / 2, b.y + 54, '#ff9db5'); }
-      const mult = this.action('seat');
+      // the Podium Host's seating pays the plain match bonus and leaves your hustle chain alone
+      const mult = byHost ? 1 : this.action('seat');
       if (p.size === b.cap) {
         this.goalEvent('match', null, 1);
         const bonus = Math.round(8 * mult);
         this.stats.matchBonus += bonus;
-        this.float('TABLE MATCH +$' + bonus, b.x + b.w / 2, b.y + 22, SA.Art.P.gold);
+        this.float((byHost ? 'HOST SEATED · MATCH +$' : 'TABLE MATCH +$') + bonus, b.x + b.w / 2, b.y + 22, SA.Art.P.gold);
       }
       SA.Audio.play('seat');
+      if (byHost) { if (this.selected === p) this.selected = null; return true; }
       this.flags.seated = true;
       this.selected = null;
       return true;
+    }
+
+    // Podium Host: every few seconds, walk one guest who has waited a while to an empty booth
+    // that fits their party exactly. Whoever you're dragging stays yours.
+    updateHost(dt) {
+      const h = this.host;
+      if (!h) return;
+      if (h.wave > 0) h.wave -= dt;
+      if (h.note > 0) h.note -= dt;
+      if (h.mode) { // walking the guest to their booth, then back out to the podium by the door
+        const dx = h.tx - h.x, dy = h.ty - h.y, d = Math.hypot(dx, dy), sp = (h.mode === 'back' ? 70 : 42) * dt;
+        h.walking = d > sp;
+        if (d <= sp) {
+          h.x = h.tx; h.y = h.ty;
+          if (h.mode === 'escort') { h.mode = 'back'; h.tx = SA.LAYOUT.door.x + 6; h.ty = SA.LAYOUT.door.y + 6; } else h.mode = null;
+        } else { h.x += dx / d * sp; h.y += dy / d * sp; }
+      }
+      h.cd -= dt;
+      if (h.cd > 0) return;
+      for (const p of this.queue) {
+        if (p.state !== 'queue' || (p.qT || 0) < SA.HOST.wait || p === this.dragging || p === this.selected) continue;
+        const b = this.booths.find(k => this.canSeat(p, k) && k.cap === p.size);
+        if (!b) continue;
+        this.seat(p, b, true);
+        this.stats.hosted++;
+        h.cd = SA.HOST.cool; h.wave = 1.2; h.note = 5; h.booth = b;
+        h.mode = 'escort'; h.x = p.x + 14; h.y = p.y + 2; h.tx = b.ax + (b.aisleRight === false ? -16 : 16); h.ty = b.ay;
+        this.flags.hosted = true;
+        return;
+      }
+      h.cd = 0.5; // nobody fits yet: look again shortly
     }
 
     action(type) {
@@ -468,6 +520,16 @@
       p.booth = null;
       p.state = 'leave';
       p.tx = SA.LAYOUT.door.x; p.ty = SA.LAYOUT.door.y;
+    }
+
+    // Boardwalk Lifeguard: a whistle, and the guest about to leave stays with 2 hearts
+    rescue(p) {
+      this.rescues--;
+      this.stats.rescued++;
+      p.hearts = Math.min(p.max, 2); p.flash = 1;
+      const fx = p.booth ? p.booth.x + p.booth.w / 2 : p.x + 34, fy = p.booth ? p.booth.y + 26 : p.y - 40;
+      this.float('🛟 LIFEGUARD SAVE! (' + this.rescues + ' LEFT)', fx, fy, '#ff9db5', true);
+      SA.Audio.play('bell');
     }
 
     walkout(p) {
@@ -612,10 +674,11 @@
       p.hearts = Math.min(p.max, p.hearts + 1.5);
       const sig = p.order.find(r => r.sig);
       if (sig) this.float('♥ FAVORITE: ' + sig.sig.toUpperCase(), b.x + b.w / 2, b.y + 14, '#ffb3d9');
-      // a float with that? more likely with a big order
+      // a float with that? more likely with a big order; some regulars always have their usual
       if (this.fountainOn && !p.drink) {
         const big = p.T.batch || p.order.some(r => r.kind === 'pizza' || r.vessel === 'boat' || (r.scoops && r.scoops.length >= 3));
-        if (Math.random() < (big ? SA.FOUNTAIN.bigChance : SA.FOUNTAIN.smallChance)) this.requestDrink(p);
+        if (p.regular && p.regular.drink) this.requestDrink(p, p.regular.drink);
+        else if (Math.random() < Math.min(0.9, (big ? SA.FOUNTAIN.bigChance : SA.FOUNTAIN.smallChance) * this.floatMul)) this.requestDrink(p);
       }
       this.action('order');
       this.stats.orders++;
@@ -714,14 +777,32 @@
       }
     }
 
+    // what a dessert on the belt would sell for: the price of the ingredients that went into it
+    wasteValue(b) {
+      if (!b) return 0;
+      if (b.kind === 'pizza') return Math.min(36, 24 + 4 * b.toppings.length);
+      let v = b.vessel ? SA.ING[b.vessel].value : 0;
+      for (const f of b.scoops) v += SA.ING[f].value;
+      if (b.sauce) v += SA.ING[b.sauce].value;
+      for (const t of b.toppings) if (SA.ING[t]) v += SA.ING[t].value;
+      return v;
+    }
+
+    // Trashing a coaster yourself costs $2. A wrong dessert that reaches the pass costs its whole
+    // menu price: catching a mistake is always cheaper than sending it out.
     onTrash(label, x, c) {
-      this.stats.trashed++;
-      const quick = this.quickTrash && label === 'TRASHED' && c && c.t0 != null && this.t - c.t0 <= this.quickTrash;
+      const wrong = label === 'WRONG ORDER';
+      let fee = 2;
+      if (wrong) { fee = Math.max(2, this.wasteValue(c && c.build)); this.stats.wrong++; this.stats.wrongFee += fee; } else this.stats.trashed++;
+      const quick = this.quickTrash && !wrong && c && c.t0 != null && this.t - c.t0 <= this.quickTrash;
       if (quick && this.combo > 0) this.float('QUICK FIX: COMBO KEPT', 180, SA.Belt.BELT_Y - 76, '#8ff0e4', false, 'k');
       else if (!this.freezerUsed && this.combo > 0) { this.freezerUsed = true; this.float('DEEP-FREEZE SAVED YOUR COMBO', 180, SA.Belt.BELT_Y - 76, '#bde0fe', false, 'k'); }
-      else this.combo = 0;
-      this.float(label + ' -$2', SA.clamp(x, 50, 300), SA.Belt.BELT_Y - 50, '#ff6b6b', false, 'k');
-      SA.Audio.play(label === 'WRONG ORDER' ? 'bad' : 'trash');
+      else if (this.cushion && this.combo > 1) {
+        const was = this.combo; this.combo = Math.floor(this.combo / 2);
+        this.float('CHANDELIER CUSHION: COMBO ' + was + ' → ' + this.combo, 180, SA.Belt.BELT_Y - 76, '#ffe8a3', false, 'k');
+      } else this.combo = 0;
+      this.float(label + ' -$' + fee, SA.clamp(x, 50, 300), SA.Belt.BELT_Y - 50, '#ff6b6b', wrong, 'k');
+      SA.Audio.play(wrong ? 'bad' : 'trash');
     }
 
     serve(p, ready) {
@@ -779,9 +860,14 @@
 
     bus(b) {
       const sv = this.server;
-      const hi = sv.hands.indexOf(null);
-      if (hi < 0) { this.float('HANDS FULL!', b.x + b.w / 2, b.y + 30, '#ffb3c1'); SA.Audio.play('full'); return; }
-      sv.hands[hi] = { kind: 'tub' };
+      if (this.decor.captain) { // Captain's Quarters: the bowls go straight to the back
+        const [tx, ty] = SA.Art.tableSpot(b, 0, 1), d = SA.LAYOUT.dish;
+        this.fx.push({ x0: tx, y0: ty, x1: d.x + d.w / 2, y1: d.y, t: 0, dur: 0.55, plain: true });
+      } else {
+        const hi = sv.hands.indexOf(null);
+        if (hi < 0) { this.float('HANDS FULL!', b.x + b.w / 2, b.y + 30, '#ffb3c1'); SA.Audio.play('full'); return; }
+        sv.hands[hi] = { kind: 'tub' };
+      }
       b.dirty = false; b.dirtyT = 0;
       const mult = this.action('bus');
       const bonus = Math.round(2 * mult);
@@ -806,10 +892,11 @@
     // Chrome soda fountain: tap the fountain, drop a scoop, pull a tap. The float slides onto the
     // tray at the end of the pick-up counter; your sailor carries it to the booth that asked.
     // ---------------------------------------------------------------------------
-    requestDrink(p) {
+    requestDrink(p, usual) {
       const C = SA.Career, fav = this.favFor(p.type);
       let d;
-      if (fav && fav.r.kind === 'drink' && Math.random() < 0.6) d = { soda: fav.r.soda, scoop: fav.r.scoop, sig: fav.name };
+      if (usual) d = { soda: usual.soda, scoop: usual.scoop, sig: null };
+      else if (fav && fav.r.kind === 'drink' && Math.random() < 0.6) d = { soda: fav.r.soda, scoop: fav.r.scoop, sig: fav.name };
       else {
         const sodas = C.ownedList('soda'), flavors = C.ownedList('scoop');
         d = { soda: SA.weighted(sodas.map(v => [v, SA.ING[v].malt ? 1 : 2])), scoop: SA.weighted(flavors.map(f => [f, f === this.special ? 2 : 1])) };
@@ -834,7 +921,7 @@
       const fz = this.fz, B = SA.FOUNTAIN_BOX, fx = B.x + B.w / 2;
       if (!this.fountainOn) { this.float('SODA FOUNTAIN UNLOCKS AT JUNIOR SCOOPER', 180, 150, SA.Art.P.gold, false, 'k'); SA.Audio.play('full'); return; }
       if (fz.mode) { // second tap = dump the glass
-        if (fz.glass && (fz.glass.scoop || (fz.glass.soda && !fz.glass.auto))) this.spill('DUMPED');
+        if (fz.glass && (fz.glass.scoop || (fz.glass.soda && !fz.glass.auto))) this.spill('DUMPED', SA.FOUNTAIN.spill);
         fz.mode = false; fz.glass = null; SA.Audio.play('trash');
         return;
       }
@@ -871,9 +958,10 @@
       fz.mode = false; fz.glass = null;
       SA.Audio.play('fizz');
     }
-    spill(label) {
+    spill(label, fee) {
       this.stats.spilled++;
-      this.float(label + ' -$' + SA.FOUNTAIN.spill, 180, 150, '#ff6b6b', false, 'k');
+      this.stats.spillFee += fee;
+      this.float(label + ' -$' + fee, 180, 150, '#ff6b6b', false, 'k');
     }
     updateFountain(dt) {
       if (!this.fountainOn) return;
@@ -890,7 +978,7 @@
     }
     finishDrink(d) {
       const p = this.drinkQueue().find(q => q.drink.soda === d.soda && q.drink.scoop === d.scoop);
-      if (!p) { this.spill('NOBODY ORDERED THAT'); SA.Audio.play('bad'); return; }
+      if (!p) { this.spill('NOBODY ORDERED THAT', SA.ING[d.soda].malt ? SA.FOUNTAIN.maltTip : SA.FOUNTAIN.tip); SA.Audio.play('bad'); return; }
       p.drink.made = true;
       const used = this.fz.tray.map(i => i.slot);
       let slot = 0; while (used.indexOf(slot) >= 0) slot++;
@@ -985,6 +1073,7 @@
         { id: 'float', when: () => this.fountainOn && !this.fz.mode && !!this.fountainTarget(), done: () => this.flags.fountain, text: 'A guest wants a float (the glass by their booth)! Tap the chrome fountain to set out a frosted glass.', at: () => ({ x: FB.x + FB.w / 2, y: FB.y + 4, zone: 'k' }) },
         { id: 'floatBuild', when: () => this.fz.mode, done: () => this.flags.floatMade || !this.fz.mode, text: 'Drop their scoop, then pull their soda tap. The strip shows what they asked for.', at: () => ({ x: 180, y: SA.KITCHEN.barY + 2, zone: 'k' }) },
         { id: 'floatServe', when: () => this.fz.tray.length > 0, done: () => this.flags.floatPicked, text: 'Float up! Tap it on the counter, then tap their booth. Floats restore hearts and add a tip.', at: () => ({ x: fl.x + fl.w / 2, y: fl.y - 20, zone: 'f' }) },
+        { id: 'host', above: true, when: () => !!this.host && this.host.note > 0, done: () => !this.host || this.host.note <= 0, text: 'Your Podium Host just seated a guest who was waiting. They only use booths that fit the party exactly, so the rest is up to you.', at: () => { const b = this.host.booth || this.booths[0]; return { x: b.x + b.w / 2, y: b.y + 20, zone: 'f' }; } },
         { id: 'samples', when: () => this.samplesVisible(), done: () => !this.samples.ready, text: 'Tap SAMPLES to hand mini cones to the whole line: everyone\'s hearts refill. Once per rush wave.', at: () => ({ x: SA.LAYOUT.samples.x, y: SA.LAYOUT.samples.y + 10, zone: 'f' }) },
       ];
       for (const h of (this.hintsOn ? list : []).concat(feats)) if (!seen[h.id] && h.when()) { this.hint = h; break; }
@@ -1034,12 +1123,14 @@
       const gross = st.orderTips + st.matchBonus + st.hustle + st.catering + st.soda + st.fav;
       const shiftBonus = Math.round(gross * (this.type.tipMult - 1));
       const prestigeBonus = Math.round((gross + shiftBonus) * (C.prestigeMult() - 1));
+      const pinBonus = Math.round((gross + shiftBonus) * this.pinPct);
       const stipend = this.scheduled ? 50 : 0;
       const welcome = this.welcome ? SA.WELCOME_BACK : 0;
       const goalBonus = this.daily.goals.reduce((a, g, i) => a + (this.goalHit[i] ? g.reward : 0), 0);
       const restock = 15;
       const trashFee = st.trashed * 2;
-      const spillFee = st.spilled * SA.FOUNTAIN.spill;
+      const wrongFee = st.wrongFee;
+      const spillFee = st.spillFee;
       const cleanFee = this.reno.tile ? 0 : Math.min(40, Math.round(st.dirtySec * 0.25)); // Ch. 1 tile: no penalty
       // loyalty punch cards: level-ups this shift, and the VIP windfall at level 10
       const loyalUps = [];
@@ -1050,7 +1141,7 @@
         loyalUps.push({ type: t, from: lv0, to: lv1 });
         if (lv1 >= SA.LOYALTY.vipLv && lv0 < SA.LOYALTY.vipLv) windfall += SA.LOYALTY.windfall;
       }
-      const net = Math.max(0, gross + shiftBonus + prestigeBonus + stipend + welcome + goalBonus + windfall - restock - trashFee - spillFee - cleanFee);
+      const net = Math.max(0, gross + shiftBonus + prestigeBonus + pinBonus + stipend + welcome + goalBonus + windfall - restock - trashFee - wrongFee - spillFee - cleanFee);
       const { stars, sat, clean } = this.starRating();
       return {
         number: this.number, typeId: this.typeId, typeName: this.type.name, typeShort: this.type.short,
@@ -1058,9 +1149,9 @@
         scheduled: this.scheduled, credit: this.scheduled ? 1 : 0.25,
         served: st.served, secret: st.secret, walkouts: st.walkouts, bestCombo: st.bestCombo, trashed: st.trashed,
         orderTips: st.orderTips, matchBonus: st.matchBonus, hustle: st.hustle, catering: st.catering,
-        shiftBonus, shiftMult: this.type.tipMult, prestigeBonus, prestige: C.s.prestige,
-        stipend, restock, trashFee, cleanFee, clean, net, stars, sat, criticRave: st.criticRave,
-        soda: st.soda, floats: st.floats, spillFee, spilled: st.spilled, fav: st.fav, favServed: st.favServed, samples: st.samples, tele: st.tele,
+        shiftBonus, shiftMult: this.type.tipMult, prestigeBonus, prestige: C.s.prestige, pinBonus, pinSets: C.pinSetsDone(),
+        stipend, restock, trashFee, wrong: st.wrong, wrongFee, rescued: st.rescued, cleanFee, clean, net, stars, sat, criticRave: st.criticRave,
+        soda: st.soda, floats: st.floats, spillFee, spilled: st.spilled, fav: st.fav, favServed: st.favServed, samples: st.samples, tele: st.tele, hosted: st.hosted,
         loyal: Object.assign({}, st.loyal), loyalUps, windfall, zone: this.zone.id, zoneName: this.zone.name, tileFree: !!this.reno.tile,
         bestChain: st.bestChain, speedServes: st.speedServes,
         welcome, goalBonus, goals: this.gp.slice(), goalsDate: this.daily.date,

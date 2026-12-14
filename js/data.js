@@ -34,25 +34,29 @@ window.SA = window.SA || {};
 
   // ---------------------------------------------------------------------------
   // Career ladder (dual-gate promotions: seniority + net career tips)
+  // Unlocks starting with '$' only open up in the Tip Jar Shop: you still buy them with tips.
+  // The rest arrive free with the promotion.
   // ---------------------------------------------------------------------------
   SA.RANKS = [
     { id: 1, title: 'Scoops Trainee', short: 'Trainee', sen: 0, tips: 0, est: 'Start',
       unlocks: ['2-Booth Parlor + Counter Stool', '3 Core Flavors', '2 Core Toppings'] },
     { id: 2, title: 'Junior Scooper', short: 'Junior', sen: 12, tips: 9500, est: '~6 days',
-      unlocks: ['3rd Parlor Booth', 'Chrome Soda Fountain (floats)', 'Host Podium', 'Mint Chip License', 'Rainbow Sprinkles License', 'Tier 1 Gear'] },
+      unlocks: ['3rd Parlor Booth', 'Chrome Soda Fountain (floats)', '$Host Podium: Bell & Velvet Rope', '$Mint Chip', '$Rainbow Sprinkles', '$Tier 1 Gear', '$Renovation Ch. 1', '$Ocean of Flavors Board'] },
     { id: 3, title: 'Cone Specialist', short: 'Specialist', sen: 28, tips: 27000, est: '~2 weeks',
-      unlocks: ['Palace Arcade Snack Kiosk (new location)', 'Banana Boat Vessel', 'Hot Fudge & Caramel', 'Oreo Crumbles'] },
+      unlocks: ['Palace Arcade Snack Kiosk (new location)', '$Banana Boat Dish', '$Hot Fudge & Caramel', '$Oreo Crumbles', '$Waffle-Cone Sample Tray', '$Twin Chrome Spouts', '$Renovation Ch. 2'] },
     { id: 4, title: 'Senior Cone Artist', short: 'Senior', sen: 50, tips: 58000, est: '~3.5 weeks',
-      unlocks: ['Secret Menu Brass Switch (Dessert Pizzas)', 'Sweet Cream Malt Tap', 'Secret Menu Insiders', 'Tier 2 Gear'] },
+      unlocks: ['Secret Menu Brass Switch (Dessert Pizzas)', 'Sweet Cream Malt Tap', 'Secret Menu Insiders', '$Tier 2 Gear', '$Auto-Carbonator', '$Renovation Ch. 2, Part 2'] },
     { id: 5, title: 'Assistant Shift Lead', short: 'Lead', sen: 85, tips: 120000, est: '~6 weeks',
-      unlocks: ['Food Court Atrium (new location)', '4-Top Corner Booth', 'Cherries Jubilee License', 'Weekend Mall Madness Shifts', '4-Top Teen Squads'] },
+      unlocks: ['Food Court Atrium (new location)', '4-Top Corner Booth', 'Weekend Mall Madness Shifts', '4-Top Teen Squads', '$Cherries Jubilee', '$Podium Host (helps seat)', '$Renovation Ch. 3 & 4'] },
     { id: 6, title: 'Shift Supervisor', short: 'Supervisor', sen: 130, tips: 235000, est: '~9 weeks',
-      unlocks: ['After-Hours / Upside-Down Rift Mode', 'Telekinetic Assist (Rift)', 'Starcourt Food Critic'] },
+      unlocks: ['After-Hours / Upside-Down Rift Mode', 'Telekinetic Assist (Rift)', 'Starcourt Food Critic', '$Renovation Ch. 5 & 6'] },
     { id: 7, title: 'Starcourt Manager', short: 'Manager', sen: 190, tips: 390000, est: '~3 months',
-      unlocks: ['Golden Admiral Dress Whites', 'Master Tier 3 Gear', 'VIP Catering Orders'] },
+      unlocks: ['Golden Admiral Dress Whites', 'VIP Catering Orders', '$Master Tier 3 Gear'] },
     { id: 8, title: 'Admiral of Ahoy', short: 'Admiral', sen: 250, tips: 620000, est: '~4 months',
       unlocks: ['Prestige Star every 25 shifts (+5% permanent tip multiplier each)'] },
   ];
+  // '$Tier 1 Gear' -> { text: 'Tier 1 Gear', shop: true }
+  SA.unlockInfo = function (u) { return u[0] === '$' ? { text: u.slice(1), shop: true } : { text: u, shop: false }; };
 
   SA.GEAR_TIER_RANK = { 1: 2, 2: 4, 3: 7 };
 
@@ -96,6 +100,10 @@ window.SA = window.SA || {};
     soda: ['rootbeer', 'cola', 'malt'],
   };
 
+  // The Podium Host (shop equipment below): seats a guest who has waited `wait` seconds in line,
+  // at most once every `cool` seconds, and only into an empty booth that fits the party exactly.
+  SA.HOST = { wait: 4, cool: 9 };
+
   // The chrome soda fountain. Guests ask for a float with their order (more often with a big
   // 3-scoop, banana-boat, pizza or 4-top order) or when they get impatient waiting for food.
   // Handing it over restores hearts and adds a soda-jerk tip.
@@ -103,13 +111,15 @@ window.SA = window.SA || {};
     rank: 2, tip: 5, maltTip: 7, hearts: 2, maltHearts: 2.5,
     pour: 0.6,          // seconds of fizz after the last ingredient
     carbCool: 6,        // Auto-Carbonator: seconds to pre-pour the next soda
-    bigChance: 0.5, smallChance: 0.16, rescueChance: 0.35, spill: 1,
+    bigChance: 0.5, smallChance: 0.16, rescueChance: 0.35, spill: 1, // spill = dumping a glass yourself
+    // (a float nobody ordered costs its full soda-jerk tip instead)
   };
 
   // Front-of-house equipment bought in the shop (stored with the gear). needs = bought first.
   SA.EQUIP = [
     { id: 'rope', group: 'podium', rank: 2, cost: 3500, name: 'Podium Bell & Velvet Rope', desc: 'A brass host podium and a velvet rope line. Waiting guests lose patience 25% slower.' },
     { id: 'samples', group: 'podium', rank: 3, cost: 9000, needs: 'rope', name: 'Waffle-Cone Sample Tray', desc: 'Once per rush wave, tap SAMPLES at the podium to refill every waiting guest\'s hearts.' },
+    { id: 'host', group: 'podium', rank: 5, cost: 24000, needs: 'samples', name: 'Podium Host', desc: 'A second sailor works the podium. About every 9 seconds they walk a guest who has waited 4+ seconds to an empty booth that fits their party exactly (table match bonus included, no hustle chain). You still seat everyone else.' },
     { id: 'spouts', group: 'fountain', rank: 3, cost: 6000, name: 'Twin Chrome Spouts', desc: 'The float tray on the counter holds 2 finished drinks instead of 1.' },
     { id: 'carbonator', group: 'fountain', rank: 4, cost: 12000, name: 'Auto-Carbonator', desc: 'Pre-pours the next soda on a short cooldown, so a float needs just one scoop tap.' },
   ];
@@ -145,7 +155,7 @@ window.SA = window.SA || {};
     { id: 'parlor', name: 'Main Starcourt Parlor', short: 'Parlor', rank: 1, icon: '⚓',
       blurb: 'The classic nautical storefront. Balanced pacing.' },
     { id: 'arcade', name: 'Palace Arcade Snack Kiosk', short: 'Arcade', rank: 3, icon: '🕹️',
-      blurb: 'A neon stand outside the arcade: quick orders, waves of impatient Arcade Kids, and +15% on gold-service speed tips.',
+      blurb: 'A neon stand outside the arcade: quick orders, waves of impatient Arcade Kids, and +15% on gold-service tips.',
       custMul: { kid: 3 }, speedTip: 0.15, eat: 0.7, read: 0.75, decay: 1.1, scoops: [[1, 55], [2, 35], [3, 10]],
       colors: { A: '#d9439a', B: '#2aa9cc', C: '#8a5ae0', D: '#ec9a32', S: '#3fbf7f' } },
     { id: 'atrium', name: 'Starcourt Food Court Atrium', short: 'Atrium', rank: 5, icon: '🌴',
@@ -196,26 +206,43 @@ window.SA = window.SA || {};
     { id: 'freezer', tier: 3, name: 'Polar Deep-Freeze', desc: 'Your combo survives the first mistake each shift.', cost: 110000 },
   ];
 
-  // Cozy 1985 mall decor (cosmetic, drawn into the parlor). rank = when it shows up in the shop.
+  // Cozy 1985 mall decor, drawn into the main parlor. rank = when it shows up in the shop.
+  // Most of it is cosmetic; a piece with a perk lists it (decor perks work at every location).
   SA.DECOR = [
     { id: 'palms', name: 'Potted Palms', desc: 'A pair of breezy palms by the podium and pass.', cost: 300, rank: 1 },
     { id: 'lifering', name: 'Life Ring & Rope', desc: 'Classic nautical life ring for the back wall.', cost: 450, rank: 1 },
     { id: 'neon', name: 'Neon "OPEN" Sign', desc: 'Buzzing pink-and-teal neon over the booths.', cost: 700, rank: 1 },
     { id: 'wheel', name: "Ship's Wheel", desc: 'A varnished helm wheel mounted on the wall.', cost: 900, rank: 1 },
     { id: 'portholes', name: 'Porthole Windows', desc: 'Brass portholes looking out on a painted sea.', cost: 1200, rank: 1 },
+    { id: 'stripes', name: 'Navy & White Striped Walls', desc: 'The classic Scoops Ahoy look: bold navy and white stripes with a red pinstripe, floor to ceiling.', cost: 1800, rank: 1 },
+    { id: 'signs', name: 'Floats & Shakes Signs', desc: 'Cream-and-red price cards on the counter: ICE CREAM FLOATS $2.50.', cost: 2500, rank: 2,
+      perk: 'Guests ask for fountain floats 25% more often.' },
     { id: 'floor', name: 'Glossy Floor Wax', desc: 'A soft shine and a subtle diner tile pattern on the parlor floor.', cost: 3000, rank: 2 },
+    { id: 'flavors', name: 'Ocean of Flavors Menu Board', desc: 'The big cream menu board for the back wall. It lists every flavor you carry and today\'s special.', cost: 4500, rank: 2,
+      perk: 'Guests with a raised hand browse the board: they lose patience 20% slower while they wait to order.' },
+    { id: 'bananas', name: 'Banana Hook', desc: 'Fresh banana bunches hanging by the door, ready for banana boats.', cost: 3500, rank: 3 },
+    { id: 'captain', name: 'Captain\'s Quarters Door', desc: 'A red porthole door to the back room behind the belt, brass plaque and all.', cost: 10000, rank: 3,
+      perk: 'Busing never ties up your hands: dirty bowls go straight to the back, so busing uses no carry slot and you skip the dish drop.' },
     { id: 'disco', name: 'Mirror Disco Ball', desc: 'Throws sparkles across the parlor floor.', cost: 9000, rank: 3 },
     { id: 'aquarium', name: 'Saltwater Aquarium', desc: 'A bubbling tank of tropical fish.', cost: 17000, rank: 4 },
+    { id: 'chandelier', name: 'Ship\'s Wheel Chandelier', desc: 'A varnished ship\'s wheel hung with glowing globe lights.', cost: 22000, rank: 5,
+      perk: 'A small combo cushion: a mistake knocks your combo back to half instead of all the way to zero.' },
   ];
 
   // Server uniforms. Colours: shirt, stripe, collar, tie, cap band, pants; extras: hat (sailor |
-  // garrison | captain), bow, jacket + jacket2, skates + socks, gold trim.
-  // Locker Room uniforms (earn) are unlocked by a milestone and carry a perk into every shift.
-  // The rest are cosmetic and bought in the shop.
+  // garrison | captain | toque), bow, jacket + jacket2, skates + socks, gold trim.
+  // Scoops Ahoy work-uniform details: plain (no body stripes), collarTrim (stripes along the sailor
+  // collar), vee (striped tee in the neckline), scarf (knotted neckerchief with tails), tag (name
+  // tag), ahoy (AHOY lettering on the cap band, in this colour), pinafore + skirt, sleeve, buttons.
+  // The first two are standard issue. Locker Room uniforms (earn) are unlocked by a milestone and
+  // carry a perk into every shift. The rest are cosmetic and bought in the shop.
   SA.UNIFORMS = [
-    { id: 'classic', name: 'Classic Scoops Ahoy Whites', desc: 'Crisp blue-and-white sailor suit and cap. The original.', cost: 0, rank: 1, locker: true,
-      perkText: 'Balanced baseline speed and tips.',
-      c: { shirt: '#ffffff', stripe: '#cfd9ea', collar: '#1d3557', tie: '#e63946', band: '#1d3557', pants: '#1d3557' } },
+    { id: 'classic', name: 'Scoops Ahoy Sailor Suit', desc: 'Navy sailor top with a striped collar, a red neckerchief, a striped tee and the AHOY cap. The original.', cost: 0, rank: 1, locker: true,
+      perkText: 'Standard issue: balanced speed and tips.',
+      c: { shirt: '#25397a', stripe: '#25397a', collar: '#25397a', collarTrim: '#ffffff', vee: '#e63946', tie: '#e63946', band: '#ffffff', ahoy: '#25397a', pants: '#1d2b55', plain: true, scarf: true, tag: '#e63946', sleeveTrim: '#ffffff' } },
+    { id: 'pinafore', name: 'Scoops Ahoy Striped Pinafore', desc: 'Blue-and-white striped blouse, navy pinafore, white sailor collar, red neckerchief and the AHOY cap.', cost: 0, rank: 1, locker: true,
+      perkText: 'Standard issue: balanced speed and tips.',
+      c: { shirt: '#ffffff', stripe: '#4a6cc0', collar: '#ffffff', collarTrim: '#e63946', tie: '#e63946', band: '#ffffff', ahoy: '#25397a', pants: '#25397a', pinafore: '#25397a', skirt: true, scarf: true, tag: '#e63946', sleeve: '#dbe4f7' } },
     { id: 'carhop', name: '1985 Roller-Skate Carhop', desc: 'Striped knee socks and retro quad skates.', earn: { tips: 12000 }, locker: true,
       perk: { speed: 0.15 }, perkText: '+15% floor walking speed (on top of the Roller Skates gear), with a skate glide.',
       c: { shirt: '#ffffff', stripe: '#ffd1dc', collar: '#e63946', tie: '#ffd23f', band: '#e63946', pants: '#e63946', skates: true, socks: '#ffffff', sockStripe: '#e63946' } },
@@ -224,31 +251,42 @@ window.SA = window.SA || {};
       c: { shirt: '#ffffff', stripe: '#f1f3f5', collar: '#ffffff', tie: '#e63946', band: '#e63946', pants: '#2b2d42', hat: 'garrison', bow: '#e63946' } },
     { id: 'windbreaker', name: 'Neon Mall-Rat Windbreaker', desc: 'A teal-and-pink 1985 windbreaker over the sailor shirt.', earn: { combo: 20 }, locker: true,
       perk: { grace: 2, quickTrash: 2 }, perkText: 'Hustle chains get a 2 s grace window, and a build you trash within 2 s of starting keeps your combo.',
-      c: { shirt: '#20c2b0', stripe: '#20c2b0', collar: '#1d3557', tie: '#ffd23f', band: '#ff4fa3', pants: '#2b2d42', jacket: '#20c2b0', jacket2: '#ff4fa3' } },
+      c: { shirt: '#20c2b0', stripe: '#20c2b0', collar: '#1d3557', tie: '#ffd23f', band: '#ff4fa3', pants: '#2b2d42', jacket: '#20c2b0', jacket2: '#ff4fa3', ahoy: '#ffffff' } },
+    { id: 'galley', name: 'Ship\'s Galley Whites', desc: 'A double-breasted cook\'s jacket, a navy neckerchief and a tall paper toque.', earn: { served: 1000 }, locker: true,
+      perk: { express: true }, perkText: 'Express pass: a dessert that matches its ticket shoots straight to the pick-up counter the moment it\'s finished, instead of riding out the belt.',
+      c: { shirt: '#ffffff', stripe: '#ffffff', collar: '#ffffff', tie: '#25397a', band: '#ffffff', pants: '#3a3f55', plain: true, hat: 'toque', buttons: '#25397a', scarf: true } },
+    { id: 'lifeguard', name: 'Boardwalk Lifeguard', desc: 'A red lifeguard tee, a whistle on a lanyard and a white sun visor.', earn: { clean: 8 }, locker: true,
+      perk: { rescue: 2 }, perkText: 'Lifeguard on duty: the first 2 guests each shift who would walk out get rescued at 2 hearts instead.',
+      c: { shirt: '#e63946', stripe: '#e63946', collar: '#e63946', tie: '#e63946', band: '#ffffff', pants: '#25397a', plain: true, nocollar: true, hat: 'visor', whistle: '#d9dee6', guard: '#ffffff' } },
     { id: 'gold', name: 'Golden Admiral Dress Whites', desc: 'A gold-braided nautical jacket and captain\'s cap.', earn: { rank: 7 }, rank: 7, locker: true,
       perk: { hands: 1, baseTip: 0.15 }, perkText: '+1 carry slot and +15% base tips on every order.',
-      c: { shirt: '#ffffff', stripe: '#cfd9ea', collar: '#1d3557', tie: '#ffc845', band: '#ffc845', pants: '#1d3557', gold: true, hat: 'captain' } },
+      c: { shirt: '#ffffff', stripe: '#cfd9ea', collar: '#1d3557', tie: '#ffc845', band: '#ffc845', pants: '#1d3557', gold: true, hat: 'captain', tag: '#ffc845' } },
     { id: 'reef', name: 'Reef Teal', desc: 'Teal collar and a coral neckerchief.', cost: 1500, rank: 1,
-      c: { shirt: '#ffffff', stripe: '#c9efe8', collar: '#1f8a7a', tie: '#ff7b39', band: '#1f8a7a', pants: '#1f4f5a' } },
+      c: { shirt: '#ffffff', stripe: '#c9efe8', collar: '#1f8a7a', collarTrim: '#ffffff', tie: '#ff7b39', band: '#1f8a7a', ahoy: '#ffffff', pants: '#1f4f5a', scarf: true, tag: '#ff7b39' } },
     { id: 'flamingo', name: 'Flamingo Pink', desc: 'Pink stripes and a sunshine tie. Very Miami.', cost: 9000, rank: 3,
-      c: { shirt: '#fff0f6', stripe: '#ffc2dc', collar: '#e83f8f', tie: '#ffd23f', band: '#e83f8f', pants: '#5a2a4a' } },
+      c: { shirt: '#fff0f6', stripe: '#ffc2dc', collar: '#e83f8f', collarTrim: '#ffffff', tie: '#ffd23f', band: '#e83f8f', ahoy: '#ffffff', pants: '#5a2a4a', scarf: true, tag: '#e83f8f' } },
     { id: 'midnight', name: 'Midnight Navy', desc: 'Dress navy with white trim for the evening crowd.', cost: 14000, rank: 4,
-      c: { shirt: '#2a3f6e', stripe: '#34508a', collar: '#f7f3ea', tie: '#ffd23f', band: '#f7f3ea', pants: '#16213d' } },
+      c: { shirt: '#2a3f6e', stripe: '#34508a', collar: '#f7f3ea', collarTrim: '#2a3f6e', tie: '#ffd23f', band: '#f7f3ea', ahoy: '#2a3f6e', pants: '#16213d', scarf: true, tag: '#ffd23f' } },
     { id: 'neon', name: 'Neon Arcade', desc: 'Black with laser-blue stripes and a lime tie.', cost: 35000, rank: 5,
-      c: { shirt: '#22223a', stripe: '#3cf0ff', collar: '#ff4fa3', tie: '#b5ff3c', band: '#3cf0ff', pants: '#1a1a2e' } },
+      c: { shirt: '#22223a', stripe: '#3cf0ff', collar: '#ff4fa3', tie: '#b5ff3c', band: '#3cf0ff', ahoy: '#22223a', pants: '#1a1a2e', tag: '#b5ff3c' } },
     { id: 'afterdark', name: 'After Dark', desc: 'Deep violet for the after-hours shifts.', cost: 60000, rank: 6,
-      c: { shirt: '#3b1f5e', stripe: '#4c2a78', collar: '#b5179e', tie: '#e63946', band: '#7b2cbf', pants: '#1c0f30' } },
+      c: { shirt: '#3b1f5e', stripe: '#4c2a78', collar: '#b5179e', tie: '#e63946', band: '#7b2cbf', ahoy: '#ffffff', pants: '#1c0f30', tag: '#b5179e' } },
   ];
   SA.UNIFORM_EARN = { // how each Locker Room milestone reads, and where its progress comes from
     tips: { text: n => 'Bank ' + SA.fmtMoney(n) + ' in career tips', have: s => s.careerTips },
     floats: { text: n => 'Serve ' + n + ' fountain floats', have: s => s.floats || 0 },
     combo: { text: n => 'Reach a ' + n + '× combo streak', have: s => s.bestCombo },
+    served: { text: n => 'Serve ' + n.toLocaleString('en-US') + ' orders', have: s => s.totalServed },
+    clean: { text: n => 'Finish ' + n + ' shifts with zero walkouts', have: s => s.cleanShifts || 0 },
     rank: { text: n => 'Make ' + SA.RANKS[n - 1].title, have: s => s.rank },
   };
 
-  // Locker pins: a collection shown on your staff badge. Bought in sets as you rank up.
+  // Locker pins: a collection on the pin board of your staff ID. Bought in sets as you rank up;
+  // every complete set adds PIN_SET_BONUS to all your tips.
+  SA.PIN_SET_BONUS = 0.01;
   SA.PINS = [
     { set: 'Mall Rat', rank: 1, pins: [['bag', '🛍️', 'Shopping Bag', 400], ['ticket', '🎟️', 'Movie Stub', 500], ['token', '🕹️', 'Arcade Token', 650], ['mixtape', '📼', 'Mixtape', 800]] },
+    { set: 'Soda Fountain', rank: 2, pins: [['float', '🥤', 'Root Beer Float', 1200], ['cola', '🍒', 'Cherry Cola', 1400], ['fizz', '🫧', 'Fizz Bubbles', 1600], ['icecube', '🧊', 'Ice Cube', 1800]] },
     { set: 'Boardwalk', rank: 3, pins: [['anchor', '⚓', 'Anchor', 2000], ['crab', '🦀', 'Hermit Crab', 2500], ['compass', '🧭', 'Compass', 3000], ['shell', '🐚', 'Seashell', 3500]] },
     { set: 'Radio Night', rank: 5, pins: [['radio', '📻', 'Boombox Radio', 14000], ['walkman', '🎧', 'Walkman', 17000], ['skate', '🛼', 'Roller Skate', 20000], ['guitar', '🎸', 'Air Guitar', 25000]] },
     { set: 'After Dark', rank: 6, pins: [['flashlight', '🔦', 'Flashlight', 28000], ['bike', '🚲', 'BMX Bike', 34000], ['waffles', '🧇', 'Frozen Waffles', 40000], ['lights', '💡', 'String Lights', 50000]] },
@@ -268,7 +306,8 @@ window.SA = window.SA || {};
   // Every weekday has its own flavour. Effects are mild; none changes the pay rates.
   // custMul: customer weight multipliers. vessel: vessel weight multipliers. scoops / tops: order-size weights.
   SA.WEEKDAYS = [
-    { name: 'Family Sunday', blurb: 'Families pack the mall: bigger groups and more kids.', group: 0.15, custMul: { kid: 2 } },
+    { name: 'Family Sunday', blurb: 'Families pack the mall: bigger groups and more kids.', group: 0.15, custMul: { kid: 2 }, floats: 1.5,
+      floatBlurb: 'Families pack the mall: bigger groups, more kids, and more float orders.' },
     { name: 'Mellow Monday', blurb: 'A slow start to the week. Guests are extra patient.', decay: 0.88, spawn: 1.08 },
     { name: 'Two-Scoop Tuesday', blurb: 'Everybody wants a double today.', scoops: [[1, 22], [2, 60], [3, 18]] },
     { name: 'Sundae Wednesday', blurb: 'Toppings galore: more whip, cherries and extras.', tops: [[0, 8], [1, 42], [2, 50]] },
@@ -279,21 +318,22 @@ window.SA = window.SA || {};
 
   // Regulars: they get to know you when you play on back-to-back days. Each always orders
   // "the usual" (starter ingredients only, so it is always on the menu), waits a little longer
-  // and tips 25% more. Missing days only fades them slowly.
+  // and tips 25% more. Missing days only fades them slowly. Some also have a usual float, which
+  // they ask for once the soda fountain is in.
   SA.REGULARS = [
     { id: 'marge', name: 'Marge', job: 'mall walker', usual: { vessel: 'cup', scoops: ['strawberry'], toppings: ['whip'] },
       look: { skin: '#f5d0b0', skinShade: '#e3b896', hair: '#d9d9d9', hairStyle: 2, shirt: '#b5179e', pants: '#6c757d' } },
-    { id: 'dale', name: 'Dale', job: 'night security', usual: { vessel: 'cone', scoops: ['chocolate', 'chocolate'], toppings: [] },
+    { id: 'dale', name: 'Dale', job: 'night security', usual: { vessel: 'cone', scoops: ['chocolate', 'chocolate'], toppings: [] }, drink: { soda: 'rootbeer', scoop: 'chocolate' },
       look: { skin: '#8d5a3b', skinShade: '#774a2f', hair: '#2b1d12', hairStyle: 5, shirt: '#3d5a80', collar: '#ffc845', pants: '#1d2b53', acc: 'guardcap' } },
     { id: 'rita', name: 'Rita', job: 'record store', usual: { vessel: 'cone', scoops: ['butterscotch', 'strawberry'], toppings: ['cherry'] },
       look: { skin: '#e8b48a', skinShade: '#d39d72', hair: '#8b2c1c', hairStyle: 4, shirt: '#1a1a2e', stripe: '#ff4fa3', pants: '#2b2d42', acc: 'walkman' } },
     { id: 'gus', name: 'Gus', job: 'cinema projectionist', usual: { vessel: 'cup', scoops: ['chocolate', 'butterscotch'], toppings: ['whip', 'cherry'] },
       look: { skin: '#ffe0c4', skinShade: '#efc9a8', hair: '#5a3a1e', hairStyle: 0, shirt: '#6d2e46', pants: '#2b2d42' } },
-    { id: 'lou', name: 'Lou', job: 'shoe store', usual: { vessel: 'cone', scoops: ['butterscotch'], toppings: ['whip'] },
+    { id: 'lou', name: 'Lou', job: 'shoe store', usual: { vessel: 'cone', scoops: ['butterscotch'], toppings: ['whip'] }, drink: { soda: 'cola', scoop: 'butterscotch' },
       look: { skin: '#c68a5e', skinShade: '#ad744b', hair: '#111111', hairStyle: 3, shirt: '#2a9d8f', pants: '#3a4a6b' } },
     { id: 'ida', name: 'Ida', job: 'perfume counter', usual: { vessel: 'cup', scoops: ['strawberry', 'strawberry'], toppings: ['cherry'] },
       look: { skin: '#f5d0b0', skinShade: '#e3b896', hair: '#e8d27a', hairStyle: 1, shirt: '#ffafcc', pants: '#5c4033', acc: 'bag', bagCol: '#ffffff' } },
-    { id: 'vince', name: 'Vince', job: 'arcade manager', usual: { vessel: 'cone', scoops: ['chocolate', 'strawberry', 'butterscotch'], toppings: ['whip'] },
+    { id: 'vince', name: 'Vince', job: 'arcade manager', usual: { vessel: 'cone', scoops: ['chocolate', 'strawberry', 'butterscotch'], toppings: ['whip'] }, drink: { soda: 'cola', scoop: 'strawberry' },
       look: { skin: '#5e3a24', skinShade: '#4d2f1c', hair: '#111111', hairStyle: 5, shirt: '#ff7b39', pants: '#1d3557', acc: 'cap', capCol: '#1d3557' } },
   ];
   SA.REGULARS_MAX = SA.REGULARS.length;

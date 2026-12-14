@@ -20,13 +20,25 @@ your tips on gear, menu licenses and decor.
   Snack Kiosk (Cone Specialist: quick orders, crowds of Arcade Kids, +15% speed tips); the Food
   Court Atrium (Assistant Shift Lead: two 4-top booths and cinema let-outs). The After-Hours Rift
   (Shift Supervisor) adds telekinesis: +2 carry slots, and tables bus themselves as you pass.
-- **Host podium:** a velvet rope slows the line's patience loss, and a sample tray refills
-  everyone's hearts once per rush wave.
+- **Host podium:** a velvet rope slows the line's patience loss, a sample tray refills
+  everyone's hearts once per rush wave, and at Assistant Shift Lead a Podium Host walks guests who
+  have waited a few seconds to booths that fit them exactly.
 - **Renovations:** six chapters transform the main parlor, each with a before-and-after reveal,
   a perk that works at every location, and a Starcourt Courier postcard for the breakroom
   corkboard.
-- **Locker Room:** earned uniforms with perks (Roller-Skate Carhop, Vintage Soda Jerk, Neon
-  Mall-Rat Windbreaker, Golden Admiral Dress Whites), plus cosmetic uniforms from the shop.
+- **Locker Room:** two standard-issue uniforms (the navy Sailor Suit with the AHOY cap, and the
+  Striped Pinafore), earned uniforms with perks (Roller-Skate Carhop, Vintage Soda Jerk, Neon
+  Mall-Rat Windbreaker, Ship's Galley Whites with an express pass off the belt, Boardwalk Lifeguard
+  who rescues two would-be walkouts a shift, Golden Admiral Dress Whites), plus cosmetic uniforms.
+- **Decor with perks:** most decor is cosmetic, but the Ocean of Flavors board, Floats & Shakes
+  signs, Captain's Quarters door (hands-free busing) and Ship's Wheel Chandelier (a mistake halves
+  your combo instead of zeroing it) each help a little, at every location.
+- **Mistakes:** trashing a coaster yourself costs $2; a wrong dessert that reaches the pass costs
+  its full menu price.
+- **Staff ID:** your sailor's photo in what you're wearing, your next promotion, and a pin board.
+  Every complete set of four locker pins adds +1% to all your tips.
+- **Ocean of Flavors:** the menu board on the time card shows every flavor, topping and float, what
+  is still locked, and the flavor of the day. Hang it on the parlor wall from the Decor tab.
 - **Loyalty punch cards:** every crowd type levels 1–10 as you serve them: +1 heart, +15% base
   tips, a signature favorite order, then VIP Regular with a windfall and a polaroid on the Wall of
   Regulars.
@@ -44,7 +56,7 @@ your tips on gear, menu licenses and decor.
   buy each rank's functional items shortly before the next promotion. The rotation adds Closing Sprints (every 4th shift), Weekend Mall Madness
   (every 7th, from Assistant Shift Lead) and an optional After-Hours Rift mode (from Shift
   Supervisor).
-- A tribute plaque, the receipt and the training manual honor Steve and Robin, the original
+- A tribute plaque, the receipt and the Employee Handbook honor Steve and Robin, the original
   Scoops Ahoy crew.
 
 No build step and no dependencies: plain HTML, CSS and JavaScript. The screen is 360 units
@@ -126,8 +138,8 @@ js/art.js             cartoon placeholder art, sprite cache, art-slot loader
 js/belt.js            conveyor, coasters, build matching, secret-menu crusts
 js/shift.js           one shift: phases, spawning, parties, server tasks, tickets, tips, paystub
 js/render.js          portrait scene rendering and touch hit-testing
-js/ui.js              HTML screens: timecard, punch cards, corkboard, shop, career ladder, manual,
-                      settings, paystub
+js/ui.js              HTML screens: staff ID, timecard, menu board, punch cards, corkboard, quick start,
+                      shop, career ladder, handbook, settings, paystub
 js/sharecard.js       the shareable 1080x1350 shift card (Share / Save image / Copy as text)
 js/main.js            boot, game loop, screen fitting, input, haptics
 tools/devserver.py    static server; can also save dev screenshots, or serve to your phone

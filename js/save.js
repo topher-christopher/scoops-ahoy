@@ -25,6 +25,7 @@
       reno: {},                             // parlor renovation chapters bought
       loyal: {},                            // loyalty punch cards: parties served per crowd type
       floats: 0,                            // fountain floats handed out (career)
+      cleanShifts: 0,                       // shifts finished with zero walkouts (career)
       zone: 'parlor',                       // clock-in location
       notices: [],                          // one-time notes for the time card
       day: { date: '', count: 0 },          // shifts played on the last day you played
@@ -359,6 +360,7 @@
     s.totalSecret += stub.secret;
     s.bestNet = Math.max(s.bestNet, stub.net);
     s.floats = (s.floats || 0) + (stub.floats || 0);
+    if (stub.walkouts === 0 && stub.served > 0) s.cleanShifts = (s.cleanShifts || 0) + 1;
     // loyalty punch cards (the paystub already paid any VIP windfall)
     if (stub.loyal) for (const t in stub.loyal) s.loyal[t] = (s.loyal[t] || 0) + stub.loyal[t];
 
@@ -405,10 +407,16 @@
       zone: z, decor: parlor ? s.decor : {},
       reno: parlor ? s.reno : { vinyl: !!s.reno.vinyl, velvet: !!s.reno.velvet },
       fountain: s.rank >= SA.FOUNTAIN.rank, malt: s.rank >= SA.ING.malt.rank, carb: !!s.gear.carbonator, spouts: !!s.gear.spouts,
-      rope: !!s.gear.rope, samples: !!s.gear.samples,
+      rope: !!s.gear.rope, samples: !!s.gear.samples, captain: !!s.decor.captain,
       vip: parlor && s.reno.lights ? vipTypes() : [],
+      // the Ocean of Flavors board lists the flavors you carry and today's special
+      menu: parlor && s.decor.flavors ? { flavors: ownedList('scoop'), special: daily().special } : null,
     };
   }
+
+  // Pin board: a set counts once all its pins are in your locker
+  function pinSetsDone() { return SA.PINS.filter(st => st.pins.every(p => s.pins[p.id])).length; }
+  function pinBonus() { return pinSetsDone() * SA.PIN_SET_BONUS; }
 
   // ---------------------------------------------------------------------------
   // Loyalty punch cards (one per crowd type)
@@ -537,6 +545,6 @@
     prestigeMult, reviewInfo, promotionStatus, checkPromotions, commitShift,
     uniformDef, ownsUniform, wear, buy, fmtSen, todayStr, daysBetween,
     zoneDef, setZone, shiftZone, look, loyaltyLevel, loyaltyInfo, loyaltyPerk, favReady, vipTypes,
-    earnInfo, earnedUniforms, uniformPerk, renoState, equipState,
+    earnInfo, earnedUniforms, uniformPerk, renoState, equipState, pinSetsDone, pinBonus,
   };
 })(window.SA);

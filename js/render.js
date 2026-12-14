@@ -145,6 +145,8 @@
     }
     const sv = sh.server;
     items.push({ y: sv.y + 0.5, f: () => Ar.drawServer(ctx, sv.x, sv.y, t, sv.walking, sv.hands, sh.uniform, { tele: sh.tele }) });
+    const hs = sh.host;
+    if (hs && hs.mode) items.push({ y: hs.y, f: () => Ar.drawHost(ctx, hs.x, hs.y, t, sh.uniform, hs.walking) });
     items.push({ y: L.pass.y + 1, f: () => { drawPass(ctx, sh); drawTray(ctx, sh, t); } });
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.f();
@@ -157,6 +159,7 @@
       if (p.T.critic) pill(ctx, p.x + 2, p.y - 18, 'CRITIC', P.ink, P.gold, 6.5);
       if (p.regular) pill(ctx, p.x + 15, p.y - 36, '★', P.ink, P.gold, 8); // the name shows once seated
     });
+    if (hs && hs.mode === 'escort') pill(ctx, hs.x, hs.y - 70, 'THIS WAY!', P.ink, '#ffe8a3', 6.5);
     drawTeleFx(ctx, sh, t);
     drawTaskMarkers(ctx, sh);
     if (sh.lastCall) drawGate(ctx, sh);
@@ -258,8 +261,14 @@
         if (sy > 44 && sy < 250) { ctx.globalAlpha = 0.7; ctx.fillStyle = cols[i % 4]; ctx.beginPath(); ctx.arc(sx, sy, 1.4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
       }
     }
-    // Ch. 3 neon anchor + menu marquee
-    if (reno.marquee && !Ar.hasSlot('reno.marquee')) {
+    // Ch. 3 neon with the Ocean of Flavors board up: a neon tube frames the board instead
+    if (reno.marquee && decor.flavors) {
+      const B = Ar.BOARD, on = Math.floor(t * 5) % 37 !== 0;
+      ctx.save(); ctx.strokeStyle = on ? '#ff8fd0' : '#5a2a45'; ctx.lineWidth = 1.3;
+      if (on) { ctx.shadowColor = '#ff4fa3'; ctx.shadowBlur = 7; }
+      ctx.beginPath(); ctx.roundRect(B.x - 2, B.y - 1.5, B.w + 4, B.h + 3, 4); ctx.stroke();
+      ctx.restore();
+    } else if (reno.marquee && !Ar.hasSlot('reno.marquee')) { // Ch. 3 neon anchor + menu marquee
       const on = Math.floor(t * 5) % 37 !== 0, marq = SA.floorTop() - SA.HUD_H >= 46;
       ctx.save();
       if (on) { ctx.shadowColor = '#ff4fa3'; ctx.shadowBlur = 7; }
@@ -284,6 +293,15 @@
       const cols = ['#ff006e', '#3a86ff', '#ffbe0b', '#06d6a0'];
       for (let i = 0; i < 6; i++) { ctx.fillStyle = cols[(i + Math.floor(t * 3)) % 4]; ctx.fillRect(6 + (i * 5 + Math.floor(t * 4)) % 14, 244 + (i * 3) % 11, 2, 2); }
       ctx.fillStyle = '#ffd23f'; ctx.fillRect(9 + Math.sin(t * 2) * 4, 255, 4, 2);
+      ctx.restore();
+    }
+    // ship's wheel chandelier: warm glow around each globe
+    if (decor.chandelier && !Ar.hasSlot('decor.chandelier')) {
+      ctx.save();
+      Ar.chandelierGlobes().forEach(([gx, gy], i) => {
+        ctx.globalAlpha = 0.28 + 0.1 * Math.sin(t * 1.7 + i); ctx.fillStyle = '#ffe9a8';
+        ctx.beginPath(); ctx.arc(gx, gy, 5, 0, Math.PI * 2); ctx.fill();
+      });
       ctx.restore();
     }
     // Ch. 6 string lights: twinkling glow on each bulb
@@ -438,7 +456,7 @@
     const Ar = A();
     for (const f of sh.fx) {
       const k = f.t / f.dur, x = f.x0 + (f.x1 - f.x0) * k, y = f.y0 + (f.y1 - f.y0) * k - Math.sin(k * Math.PI) * 30;
-      ctx.save(); ctx.globalAlpha = 0.5 * (1 - k); ctx.fillStyle = '#c9a7ff'; ctx.beginPath(); ctx.arc(x, y - 3, 9, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      if (!f.plain) { ctx.save(); ctx.globalAlpha = 0.5 * (1 - k); ctx.fillStyle = '#c9a7ff'; ctx.beginPath(); ctx.arc(x, y - 3, 9, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
       Ar.shape(ctx, '#f1f3f5', p => { p.moveTo(x - 6, y - 5); p.lineTo(x + 6, y - 5); p.quadraticCurveTo(x + 5, y, x, y); p.quadraticCurveTo(x - 5, y, x - 6, y - 5); p.closePath(); }, { cel: false, lw: 1 });
     }
   }
@@ -788,15 +806,22 @@
     const H = SA.HUD_H;
     ctx.fillStyle = P.navy; ctx.fillRect(0, 0, SA.W, H);
     Ar.text(ctx, SA.fmtClock(sh.clockMins), 10, 14, { size: 13, align: 'left' });
-    const phase = sh.lastCall ? (sh.done ? 'CLOSED' : 'LAST CALL') : sh.phase.name;
-    Ar.text(ctx, phase.length > 18 ? phase.slice(0, 17) + '…' : phase, 10, 29, { size: 7.5, align: 'left', col: sh.lastCall ? P.mad : (sh.rift ? P.pink : P.sky) });
     const st = sh.stats;
     const earned = st.orderTips + st.matchBonus + st.hustle + st.catering + st.soda + st.fav;
     Ar.text(ctx, SA.fmtMoney(earned), 158, 14, { size: 14, col: P.gold });
+    let label = 'TIPS', labelCol = P.sky;
     if (sh.review && !sh.done) { // performance review: live star meter in place of the TIPS label
       const got = Math.min(3, sh.starRating().stars);
-      Ar.text(ctx, 'REVIEW ' + '★'.repeat(got) + '☆'.repeat(Math.max(0, sh.review.need - got)), 158, 29, { size: 7, col: got >= sh.review.need ? '#7bed9f' : P.gold });
-    } else Ar.text(ctx, 'TIPS', 158, 29, { size: 7, col: P.sky });
+      label = 'REVIEW ' + '★'.repeat(got) + '☆'.repeat(Math.max(0, sh.review.need - got)); labelCol = got >= sh.review.need ? '#7bed9f' : P.gold;
+    }
+    Ar.text(ctx, label, 158, 29, { size: 7, col: labelCol });
+    // the phase name gets all the room left of the tips label, shrinking a little before it ever cuts off
+    const phase = sh.lastCall ? (sh.done ? 'CLOSED' : 'LAST CALL') : sh.phase.name;
+    const room = 158 - Ar.measure(ctx, label, 7) / 2 - 6 - 10;
+    let ps = 7.5, pt = phase;
+    while (ps > 6 && Ar.measure(ctx, pt, ps) > room) ps -= 0.25;
+    while (pt.length > 4 && Ar.measure(ctx, pt, ps) > room) pt = pt.replace(/…$/, '').slice(0, -1).trimEnd() + '…';
+    Ar.text(ctx, pt, 10, 29, { size: ps, align: 'left', col: sh.lastCall ? P.mad : (sh.rift ? P.pink : P.sky) });
     const ch = sh.chain, m = SA.chainMult(ch.count);
     const chCol = ch.flash > 0 && Math.floor(t * 10) % 2 ? '#fff' : (m >= 2 ? '#ff7b39' : m > 1 ? P.gold : '#fff');
     Ar.text(ctx, m.toFixed(1) + '×', 218, 14, { size: 12, col: chCol });

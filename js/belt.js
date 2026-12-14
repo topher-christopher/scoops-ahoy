@@ -10,6 +10,15 @@
   const LEN_SCALE = (PASS_X - X0) / 348; // keeps build time per coaster the same as the original belt
 
   function sortJoin(a) { return a.slice().sort().join(','); }
+  const EXPRESS_DELAY = 0.35; // Galley Whites: a beat to see it finished before it whooshes off
+
+  // could this build still become recipe r with more taps? (r is a bigger version of it)
+  function grows(b, r) {
+    if (b.kind !== r.kind) return false;
+    if (!b.toppings.every(t => r.toppings.indexOf(t) >= 0) || (b.sauce && b.sauce !== r.sauce)) return false;
+    if (b.kind === 'pizza') return true;
+    return b.vessel === r.vessel && b.scoops.length <= r.scoops.length && b.scoops.every((f, i) => r.scoops[i] === f);
+  }
 
   function matches(b, r) {
     if (!b || b.over || b.kind !== r.kind) return false;
@@ -181,6 +190,7 @@
       for (const p in this.press) { this.press[p] -= dt; if (this.press[p] <= 0) delete this.press[p]; }
       for (const c of this.coasters) {
         c.x += v * dt;
+        if (this.sh.express && c.build && !c.checked && !c.fall) this.express(c, dt);
         if (c.anim > 0) c.anim = Math.max(0, c.anim - dt);
         if (c.drop > 0) c.drop = Math.max(0, c.drop - dt);
         if (c.fall) c.fall += dt * 2.5;
@@ -199,6 +209,23 @@
       }
       for (const f of this.flyers) f.t += dt;
       this.flyers = this.flyers.filter(f => f.t < f.dur);
+    }
+
+    // Ship's Galley Whites: a finished dessert that matches an open ticket (and isn't still on its
+    // way to becoming a bigger order on the rail) leaves the belt for the counter right away.
+    express(c, dt) {
+      const b = c.build, sig = JSON.stringify(b);
+      if (c.expSig !== sig) { c.expSig = sig; c.expT = 0; }
+      if (b.over || (b.kind === 'pizza' && !b.sauce) || !this.sh.findMatch(b)) { c.expT = 0; return; }
+      for (const tk of this.sh.tickets) for (const it of tk.items) {
+        if (!it.done && !matches(b, it.recipe) && grows(b, it.recipe)) { c.expT = 0; return; }
+      }
+      c.expT += dt;
+      if (c.expT < EXPRESS_DELAY) return;
+      c.checked = true;
+      if (c.id === this.activeId) this.activeId = null;
+      this.sh.float('EXPRESS!', SA.clamp(c.x, 40, 280), BELT_Y - 40, '#ffe8a3', false, 'k');
+      this.evaluate(c);
     }
 
     evaluate(c) {

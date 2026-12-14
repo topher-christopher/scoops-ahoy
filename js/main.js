@@ -124,7 +124,7 @@
 
   function punchIn() {
     const s = SA.Career.s;
-    if (!s.seenHowTo) { s.seenHowTo = true; SA.Career.save(); SA.UI.howto(true); return; }
+    if (!s.seenHowTo) { s.seenHowTo = true; SA.Career.save(); SA.Audio.play('click'); SA.UI.quickStart(); return; } // first time: the quick start
     const card = document.getElementById('timecard');
     const stamp = document.getElementById('stamp');
     SA.Audio.play('punch');
@@ -157,6 +157,8 @@
   SA.UI.bind({
     punch: punchIn,
     'punch-go': () => { SA.UI.hub(); setTimeout(punchIn, 30); },
+    'handbook-first': () => { SA.Audio.play('click'); SA.UI.howto(true); },
+    pins: () => { SA.Audio.play('click'); SA.UI.shop(false, 'pins'); },
     shop: () => { SA.Audio.play('click'); SA.UI.shop(); },
     career: () => { SA.Audio.play('click'); SA.UI.career(); },
     howto: () => { SA.Audio.play('click'); SA.UI.howto(false); },
@@ -442,7 +444,7 @@
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     if (immediate(z)) { ui.down = null; return; }
     ui.down = { z, x: p.x, y: p.y };
-    if (z.type === 'party') ui.drag = { party: z.party, x: p.x, y: p.y, x0: p.x, y0: p.y, moved: false };
+    if (z.type === 'party') { ui.drag = { party: z.party, x: p.x, y: p.y, x0: p.x, y0: p.y, moved: false }; shift.dragging = z.party; }
   });
 
   cv.addEventListener('pointermove', (e) => {
@@ -453,10 +455,11 @@
   });
 
   function endPointer(e, cancel) {
+    if (shift) shift.dragging = null;
     if (!shift || state !== 'shift') { ui.drag = null; ui.down = null; return; }
     const p = toLogical(e);
     if (ui.drag) {
-      const d = ui.drag; ui.drag = null; ui.down = null;
+      const d = ui.drag; ui.drag = null; ui.down = null; shift.dragging = null;
       if (cancel) return;
       if (d.moved) {
         const b = SA.Render.boothAt(shift, p.x, p.y - SA.floorTop());

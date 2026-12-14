@@ -94,6 +94,13 @@ on top by the game.
 | `decor.palms` | 40 × 44 | 120 × 132 | bottom centre of the pot | Bottom-left corner |
 | `decor.disco` | 14 × 14 | 42 × 42 | centre | Hangs over the aisle |
 | `decor.floor` | 360 × 214 | 1080 × 642 | top-left | Floor-wax overlay; keep it subtle |
+| `decor.stripes` | 360 × 28 | 1080 × 84 | top-left | Navy-and-white striped back wall, behind the door, portholes and signs |
+| `decor.flavors` | 116 × 24 | 348 × 72 | top-left (x 150, y 2) | Ocean of Flavors menu board in place of the cream wall sign. Your flavors and the flavor of the day are still written on it, so leave the lower two-thirds plain |
+| `decor.bananas` | 12 × 24 | 36 × 72 | top centre (the hook, x 60) | Banana bunches hanging right of the door |
+| `decor.signs` | 40 × 21 | 120 × 63 | top-left (x 132, y 262) | Floats & Shakes price card on the front of the counter |
+| `decor.chandelier` | 36 × 40 | 108 × 120 | 18, 14 (the wheel's centre, x 137, y 15) | Ship's wheel chandelier; replaces the plain wheel. The globes hang below the wheel over the wall trim |
+| `decor.captain` | 40 × 58 | 120 × 174 | top-left (kitchen x 222, y 112) | Captain's Quarters door in the kitchen wall, behind the belt |
+| `host` | 52 × 76 | 156 × 228 | 26, 74 (between the feet) | The Podium Host, who walks guests from the line to their booth |
 | `podium` | 16 × 26 | 48 × 78 | bottom centre | Host podium beside the door |
 | `rope.post` | 6 × 16 | 18 × 48 | bottom centre | One velvet-rope post (drawn 4 times along the line; the red rope is drawn between them) |
 | `samples.tray` | 16 × 8 | 48 × 24 | bottom centre | Waffle-cone sample tray on the podium |

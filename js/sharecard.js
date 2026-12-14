@@ -20,6 +20,7 @@
     if (stub.typeId === 'rift') out.push('SURVIVED THE RIFT');
     if (stub.walkouts === 0 && stub.served >= 8) out.push('ZERO WALKOUTS');
     if (stub.clean === 'A' && stub.served >= 8) out.push('SPOTLESS FLOOR');
+    if (stub.floats >= 8) out.push('SODA JERK: ' + stub.floats + ' FLOATS');
     const d = SA.Career.s.daily;
     if (stub.goalsHit && stub.goalsHit.length && d && d.goals.every(g => g.done)) out.push('ALL DAILY GOALS');
     if (res.newRegular) out.push('NEW REGULAR: ' + res.newRegular.name.toUpperCase());
@@ -122,7 +123,7 @@
       [stub.served, 'SERVED'],
       [stub.bestCombo + '×', 'BEST COMBO'],
       [stub.bestChain, 'HUSTLE CHAIN'],
-      stub.secret ? [stub.secret, 'SECRET PIZZAS'] : [stub.speedServes, 'GOLD SERVICE'],
+      stub.secret ? [stub.secret, 'SECRET PIZZAS'] : stub.floats ? [stub.floats, 'FLOATS'] : [stub.speedServes, 'GOLD SERVICE'],
       [stub.walkouts, 'WALKOUTS'],
       [stub.clean, 'CLEAN GRADE'],
     ];
