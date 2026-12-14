@@ -69,34 +69,36 @@
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) {
-        const data = JSON.parse(raw);
-        const merged = Object.assign(fresh(), data);
-        merged.settings = Object.assign(fresh().settings, data.settings || {});
-        merged.day = Object.assign({ date: '', count: 0 }, data.day || {});
-        merged.uniforms = Object.assign({ classic: true }, data.uniforms || {});
-        // saves from before scheduled shifts could save up
-        if (!data.sched) {
-          const t = todayStr();
-          merged.sched = { date: t, left: merged.day.date === t ? Math.max(0, SA.SCHED_PER_DAY - merged.day.count) : SA.SCHED_PER_DAY };
-        }
-        if (!data.lastPlayed) merged.lastPlayed = merged.day.date || '';
-        if (!data.uniform && merged.rank >= 7) merged.uniform = 'gold';
-        merged.reno = Object.assign({}, data.reno || {});
-        merged.loyal = Object.assign({}, data.loyal || {});
-        merged.notices = Array.isArray(data.notices) ? data.notices.slice() : [];
-        // v3: the Mini Arcade Cabinet decor became Renovation Chapter 5, so refund it
-        if (merged.decor && merged.decor.arcade) {
-          merged.decor = Object.assign({}, merged.decor); delete merged.decor.arcade;
-          merged.wallet += ARCADE_REFUND;
-          merged.notices.push('Your Mini Arcade Cabinet went back to the supplier for a full ' + SA.fmtMoney(ARCADE_REFUND) +
-            ' refund. The new Palace Arcade cabinet is Renovation Chapter 5 in the Tip Jar Shop.');
-        }
-        merged.version = 3;
-        return merged;
-      }
+      if (raw) return upgrade(JSON.parse(raw));
     } catch (e) { /* corrupted save: start fresh */ }
     return fresh();
+  }
+
+  // Fill in anything an older save is missing and apply one-time migrations.
+  function upgrade(data) {
+    const merged = Object.assign(fresh(), data);
+    merged.settings = Object.assign(fresh().settings, data.settings || {});
+    merged.day = Object.assign({ date: '', count: 0 }, data.day || {});
+    merged.uniforms = Object.assign({ classic: true }, data.uniforms || {});
+    // saves from before scheduled shifts could save up
+    if (!data.sched) {
+      const t = todayStr();
+      merged.sched = { date: t, left: merged.day.date === t ? Math.max(0, SA.SCHED_PER_DAY - merged.day.count) : SA.SCHED_PER_DAY };
+    }
+    if (!data.lastPlayed) merged.lastPlayed = merged.day.date || '';
+    if (!data.uniform && merged.rank >= 7) merged.uniform = 'gold';
+    merged.reno = Object.assign({}, data.reno || {});
+    merged.loyal = Object.assign({}, data.loyal || {});
+    merged.notices = Array.isArray(data.notices) ? data.notices.slice() : [];
+    // v3: the Mini Arcade Cabinet decor became Renovation Chapter 5, so refund it
+    if (merged.decor && merged.decor.arcade) {
+      merged.decor = Object.assign({}, merged.decor); delete merged.decor.arcade;
+      merged.wallet += ARCADE_REFUND;
+      merged.notices.push('Your Mini Arcade Cabinet went back to the supplier for a full ' + SA.fmtMoney(ARCADE_REFUND) +
+        ' refund. The new Palace Arcade cabinet is Renovation Chapter 5 in the Tip Jar Shop.');
+    }
+    merged.version = 3;
+    return merged;
   }
 
   function save() {
@@ -104,6 +106,54 @@
   }
 
   function reset() { s = fresh(); save(); }
+
+  // ---------------------------------------------------------------------------
+  // Backups: the whole career as a file or a copy-and-paste code, so it can move to a new device
+  // or survive removing the home-screen app (which can erase that app's storage on iPhone/iPad).
+  const CODE_TAG = 'SCOOPS-AHOY-SAVE:';
+  function backup() {
+    save();
+    return { app: 'scoops-ahoy', game: SA.VERSION, saved: new Date().toISOString(), career: JSON.parse(JSON.stringify(s)) };
+  }
+  function b64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  function unb64(str) {
+    const bin = atob(str);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function backupCode() { return CODE_TAG + b64(JSON.stringify(backup())); }
+  function backupFile() { return JSON.stringify(backup(), null, 1); }
+  // Read a backup file's text or a pasted code. Returns { career, game, saved } or throws an Error
+  // with a message fit to show the player.
+  function readBackup(text) {
+    const bad = new Error("That doesn't look like a Scoops Ahoy save.");
+    let raw = String(text || '').trim();
+    if (!raw) throw new Error('Nothing to restore: paste a save code or pick a backup file.');
+    let data;
+    try {
+      if (raw[0] === '{') data = JSON.parse(raw);
+      else {
+        const at = raw.indexOf(CODE_TAG);
+        if (at >= 0) raw = raw.slice(at + CODE_TAG.length);
+        data = JSON.parse(unb64(raw.replace(/[^A-Za-z0-9+/=]/g, '')));
+      }
+    } catch (e) { throw bad; }
+    const career = data && data.career ? data.career : data;
+    if (!career || typeof career !== 'object' || Array.isArray(career)) throw bad;
+    const num = (v) => typeof v === 'number' && isFinite(v);
+    if (!num(career.rank) || career.rank < 1 || career.rank > SA.RANKS.length || !num(career.wallet) || !num(career.shiftsWorked)) throw bad;
+    if (num(career.version) && career.version > fresh().version) {
+      throw new Error('That save is from a newer version of the game. Update this copy first, then restore it.');
+    }
+    return { career: upgrade(career), game: data.game || '', saved: data.saved || '' };
+  }
+  function restore(b) { s = b.career; save(); } // b from readBackup (already upgraded)
 
   function rankInfo(r) { return SA.RANKS[(r || s.rank) - 1]; }
   function nextRank() { return s.rank < SA.RANKS.length ? SA.RANKS[s.rank] : null; }
@@ -480,7 +530,7 @@
 
   SA.Career = {
     get s() { return s; },
-    save, reset, load: () => { s = load(); },
+    save, reset, load: () => { s = load(); }, backupCode, backupFile, readBackup, restore,
     rankInfo, nextRank, owns, ownedList, setRank,
     refresh, daily, goalText, theme, schedLeft, isScheduled, shiftsToday, daysAway, welcomeBack,
     regularsLevel, knownRegulars, nextShiftNumber, nextShiftType,

@@ -75,7 +75,18 @@ directly from disk.
   **Add to Home Screen** on iPhone, or Install app on Android. It opens full-screen like an app,
   locks to portrait, and works offline after the first visit.
 
-Progress saves in the browser (localStorage), separately on each device.
+Progress saves in the browser (localStorage), separately on each device. **Settings → Back up
+your career** copies a save code or saves a `.json` backup file (Save to Files on iPhone/iPad), and
+restores either one, to move a career to another device. Make a backup before removing the
+home-screen app, since removing it can erase that app's storage.
+
+### Releasing an update
+
+Bump `SCOOPS_VERSION` (and `SCOOPS_BUILD`) in `version.js` with every push. The version shows in
+Settings and at the bottom of the time card. An installed copy reads `version.js` from the server
+whenever it comes back on screen; if the number there is higher, the time card shows **Update now**,
+which reloads into the new files with the career untouched. No need to delete and re-add the
+home-screen app.
 
 ### Controls
 
@@ -101,6 +112,7 @@ Progress saves in the browser (localStorage), separately on each device.
 ```
 index.html            page shell, phone meta tags, script order
 manifest.webmanifest  home-screen app settings (name, icons, portrait)
+version.js            version number + release date (bump per release; sw.js and the game read it)
 sw.js                 offline cache (network first, cached copy when offline)
 icons/                home-screen icons
 css/style.css         hub, shop, paystub and overlay styling

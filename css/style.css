@@ -277,6 +277,41 @@ kbd { background: var(--navy); color: #fff; border-radius: 4px; padding: 1px 5px
 .danger p { font-size: 13px; }
 .danger button { background: var(--red); color: #fff; }
 .fine { color: #9fb0cc; font-size: 12px; }
+/* version + backups */
+.ver-card { background: var(--paper); border: 2px solid var(--ink); border-radius: 14px; padding: 11px 14px; margin-bottom: 10px; box-shadow: 0 3px 0 var(--ink); }
+.ver-card small { display: block; font-size: 10px; letter-spacing: 1.4px; font-weight: 900; color: #8a7d6a; }
+.ver-card b { display: block; font-size: 17px; font-weight: 900; color: var(--navy); margin: 1px 0 0; }
+.ver-card .ver-date { display: block; font-size: 12px; font-weight: 700; color: #8a7d6a; margin-bottom: 8px; }
+.ver-status { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: #5a5060; }
+.ver-status:empty { display: none; }
+.ver-status.new { color: #12372a; }
+.ver-btn { font-size: 13px; padding: 7px 12px; }
+.ver-btn.go, .update-card button { background: linear-gradient(180deg, #7bed9f, var(--mint)); }
+.backup { margin-top: 14px; background: var(--paper); border: 2px solid var(--ink); border-radius: 14px; padding: 12px 14px; box-shadow: 0 3px 0 var(--ink); }
+.backup h3 { color: var(--navy); }
+.backup h4 { margin: 12px 0 6px; font-size: 13px; color: var(--navy); }
+.backup p { font-size: 13px; margin: 0 0 10px; }
+.bk-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bk-row button, .bk-file { font-size: 13px; padding: 10px 8px; }
+.bk-file {
+  grid-column: 1 / -1; display: block; text-align: center; cursor: pointer; font-family: var(--ui); font-weight: 800; color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 14px; background: var(--cream); box-shadow: 0 3px 0 var(--ink);
+}
+.bk-file:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.bk-file input { display: none; }
+.bk-paste { margin-top: 10px; }
+.bk-paste summary { font-size: 13px; font-weight: 800; color: var(--navy); cursor: pointer; padding: 4px 0; }
+.bk-paste textarea {
+  display: block; width: 100%; box-sizing: border-box; margin: 6px 0 8px; padding: 8px; border: 2px solid var(--ink); border-radius: 10px;
+  font-family: var(--mono); font-size: 12px; resize: vertical; background: #fff;
+}
+.bk-paste button { width: 100%; font-size: 13px; }
+.update-card { background: linear-gradient(135deg, #a9d8e6, #7fc4d8); border: 2px solid var(--ink); border-radius: 16px; padding: 11px 14px; box-shadow: 0 4px 0 var(--ink); color: #12304a; display: flex; align-items: center; gap: 10px; }
+.update-card div { flex: 1; }
+.update-card b { display: block; font-size: 16px; font-weight: 900; }
+.update-card span { display: block; font-size: 12px; font-weight: 700; margin-top: 2px; }
+.update-card button { font-size: 13px; padding: 8px 12px; white-space: nowrap; }
+.ver { margin: 2px 0 8px; text-align: center; color: #9fb0cc; font-size: 11px; font-weight: 700; letter-spacing: .5px; }
 
 /* ---------- pause / punch-out ---------- */
 .pause, .punchout { max-width: 340px; background: var(--paper); border: 3px solid var(--ink); border-radius: 20px; padding: 20px; text-align: center; box-shadow: 0 6px 0 var(--ink), 0 20px 60px rgba(0, 0, 0, .5); }

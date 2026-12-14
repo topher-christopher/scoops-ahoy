@@ -89,6 +89,18 @@
     return '<section class="notice">' + n.map(t => '<span>' + esc(t) + '</span>').join('') + '<button data-act="notice-ok">Got it</button></section>';
   }
 
+  // Version line, and the card that offers a newer copy when one is online (SA.updateReady)
+  function buildDate() {
+    const p = String(SA.BUILD).split('-').map(Number);
+    return p.length === 3 && p[1] ? titleCase(MONTHS[p[1] - 1]) + ' ' + p[2] + ', ' + p[0] : '';
+  }
+  function verText() { return 'v' + SA.VERSION + (buildDate() ? ' · ' + buildDate() : ''); }
+  function updateCard() {
+    if (!SA.updateReady) return '';
+    return '<section class="update-card"><div><b>🆕 Update ready: v' + esc(SA.updateReady) + '</b>' +
+      '<span>You have v' + esc(SA.VERSION) + '. Your career stays as it is.</span></div><button data-act="update">Update now</button></section>';
+  }
+
   // Loyalty punch cards: one per crowd type, ten punches each
   const PERK_LVS = () => [SA.LOYALTY.heartLv, SA.LOYALTY.tipLv, SA.LOYALTY.favLv, SA.LOYALTY.vipLv];
   function punchPanel(C) {
@@ -242,7 +254,7 @@
     show(
       '<div class="screen hub">' +
       '<header class="brand">' + logo() + '<div class="tagline">STARCOURT MALL · EST. 1985</div></header>' +
-      welcomeCard(C) + noticeCard(C) + badge + timecard + goalsPanel(C) + promo + regularsPanel(C) + punchPanel(C) + corkboard(C) + nav + history + plaque() + dev +
+      updateCard() + welcomeCard(C) + noticeCard(C) + badge + timecard + goalsPanel(C) + promo + regularsPanel(C) + punchPanel(C) + corkboard(C) + nav + history + plaque() + '<p class="ver">Scoops Ahoy ' + verText() + '</p>' + dev +
       '</div>', 'hub-bg');
     if (y0) root().scrollTop = y0;
   }
@@ -430,15 +442,30 @@
   // ---------------------------------------------------------------------------
   function settings() {
     const st = SA.Career.s.settings;
+    const upd = SA.updateReady
+      ? '<p class="ver-status new">🆕 v' + esc(SA.updateReady) + ' is ready.</p><button class="ver-btn go" data-act="update">Update now</button>'
+      : '<p class="ver-status" id="ver-status">' + (SA.updateChecked ? 'Up to date.' : '') + '</p><button class="ver-btn" data-act="check-update">Check for updates</button>';
     show(
       '<div class="screen settings">' +
       '<div class="bar-head"><h2>⚙️ SETTINGS</h2><button data-act="hub">◂ Back to Timecard</button></div>' +
+      '<section class="ver-card"><small>VERSION</small><b>Scoops Ahoy v' + esc(SA.VERSION) + '</b>' +
+      (buildDate() ? '<span class="ver-date">Released ' + buildDate() + '</span>' : '') + upd + '</section>' +
       '<label class="opt"><input type="checkbox" data-act="opt-music" ' + (st.music ? 'checked' : '') + '> Synth soundtrack</label>' +
       '<label class="opt"><input type="checkbox" data-act="opt-sfx" ' + (st.sfx ? 'checked' : '') + '> Sound effects</label>' +
       '<label class="opt"><input type="checkbox" data-act="opt-haptics" ' + (st.haptics !== false ? 'checked' : '') + '> Vibration (Android)</label>' +
-      '<p class="fine">On iPhone: tap Share → <b>Add to Home Screen</b> to play full-screen like an app, even offline.</p>' +
-      '<div class="danger"><h3>Reset career</h3><p>Wipes rank, seniority, tips, purchases and history from this browser.</p><button data-act="reset">Reset career…</button></div>' +
-      '<p class="fine">Progress is saved in this browser (localStorage).</p>' +
+      '<section class="backup"><h3>💾 Back up your career</h3>' +
+      '<p>Your career is saved on this device only. Removing the game from your Home Screen can erase it, so make a backup first. ' +
+      'A backup also moves your career to another phone or iPad.</p>' +
+      '<div class="bk-row"><button data-act="export-code">📋 Copy code</button><button data-act="export-file">📤 Save file</button></div>' +
+      '<h4>Restore</h4>' +
+      '<div class="bk-row"><label class="bk-file">📥 Load backup file<input type="file" data-act="import-file"></label></div>' +
+      '<details class="bk-paste" id="bk-paste"><summary>Paste a save code instead</summary>' +
+      '<textarea id="bk-code" rows="4" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Paste your save code here"></textarea>' +
+      '<button data-act="import-code">Restore from code</button></details>' +
+      '</section>' +
+      '<p class="fine">On iPhone or iPad: tap Share → <b>Add to Home Screen</b> to play full-screen like an app, even offline. ' +
+      'New versions arrive on their own: the time card shows an <b>Update now</b> button when one is online.</p>' +
+      '<div class="danger"><h3>Reset career</h3><p>Wipes rank, seniority, tips, purchases and history from this device.</p><button data-act="reset">Reset career…</button></div>' +
       '</div>', 'paper-bg');
   }
 

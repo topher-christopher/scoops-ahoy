@@ -111,6 +111,7 @@
     if (SA.ShareCard) SA.ShareCard.close();
     SA.Audio.startMusic('menu');
     SA.UI.hub();
+    checkUpdate();
   }
 
   function startShift() {
@@ -176,6 +177,30 @@
     'opt-sfx': (el) => { SA.Career.s.settings.sfx = el.checked; SA.Career.save(); applySettings(); },
     'opt-haptics': (el) => { SA.Career.s.settings.haptics = el.checked; SA.Career.save(); if (el.checked) SA.buzz(20); },
     reset: () => { if (confirm('Reset your whole Scoops Ahoy career? This cannot be undone.')) { SA.Career.reset(); applySettings(); goHub(); } },
+    'export-code': () => { SA.Audio.play('click'); exportCode(); },
+    'export-file': () => { SA.Audio.play('click'); exportFile(); },
+    'import-file': (el) => {
+      const f = el.files && el.files[0];
+      el.value = '';
+      if (!f) return;
+      if (f.size > 2e6) { alert("That file is too big to be a Scoops Ahoy save."); return; }
+      const rd = new FileReader();
+      rd.onload = () => restoreFrom(rd.result);
+      rd.onerror = () => alert('Could not read that file.');
+      rd.readAsText(f);
+    },
+    'import-code': () => restoreFrom((document.getElementById('bk-code') || {}).value),
+    'check-update': () => {
+      SA.Audio.play('click');
+      const el = document.getElementById('ver-status');
+      if (el) el.textContent = 'Checking…';
+      checkUpdate(true).then((r) => {
+        if (SA.updateReady) { if (document.querySelector('#overlay .settings')) SA.UI.settings(); return; }
+        const e2 = document.getElementById('ver-status');
+        if (e2) e2.textContent = r === null ? "Couldn't reach the server. Try again when you're online." : "You're on the latest version.";
+      });
+    },
+    update: applyUpdate,
     'dev-sen': () => { SA.Career.s.seniority += 10; SA.Career.s.shiftsWorked += 10; SA.Career.save(); SA.UI.hub(); },
     'dev-tips': () => { SA.Career.s.careerTips += 10000; SA.Career.s.wallet += 10000; SA.Career.save(); SA.UI.hub(); },
     'dev-promote': () => { const s = SA.Career.s, r = SA.Career.nextRank(); if (r) { s.seniority = Math.max(s.seniority, r.sen); s.shiftsWorked = Math.max(s.shiftsWorked, r.sen); s.careerTips = Math.max(s.careerTips, r.tips); } SA.Career.save(); SA.UI.hub(); },
@@ -183,6 +208,96 @@
     'dev-day': () => { devShiftDays(1); SA.UI.hub(); },
     'dev-away': () => { devShiftDays(3); SA.UI.hub(); },
   });
+
+  // ---------------------------------------------------------------------------
+  // Save backups (Settings): a copy-and-paste code, or a .json file through the share sheet
+  // (Save to Files on iPhone/iPad) with a plain download as the fallback.
+  function exportCode() {
+    const code = SA.Career.backupCode();
+    SA.UI.copyText(code).then((ok) => {
+      if (ok) { SA.UI.toast('Save code copied! Paste it in Notes to keep it safe.'); return; }
+      const box = document.getElementById('bk-code'), det = document.getElementById('bk-paste');
+      if (box) { if (det) det.open = true; box.value = code; box.focus(); box.select(); }
+      SA.UI.toast('Copy failed: select the code and copy it');
+    });
+  }
+  function exportFile() {
+    const json = SA.Career.backupFile(), name = 'scoops-ahoy-save-' + SA.Career.todayStr() + '.json';
+    let file = null;
+    try { file = new File([json], name, { type: 'application/json' }); } catch (e) { /* very old browser */ }
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: 'Scoops Ahoy save' })
+        .catch((e) => { if (!e || e.name !== 'AbortError') downloadFile(json, name); });
+      return;
+    }
+    downloadFile(json, name);
+  }
+  function downloadFile(text, name) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
+    SA.UI.toast('Backup file saved');
+  }
+  function restoreFrom(text) {
+    let b;
+    try { b = SA.Career.readBackup(text); } catch (e) { SA.Audio.play('full'); alert(e.message); return; }
+    const C = SA.Career;
+    const line = (c) => SA.RANKS[c.rank - 1].title + ' · ' + SA.fmtMoney(c.wallet) + ' in the tip jar · ' + c.shiftsWorked + ' shifts';
+    const when = b.saved && !isNaN(new Date(b.saved)) ? ' from ' + new Date(b.saved).toLocaleDateString() : '';
+    if (!confirm('Restore the backup' + when + '?\n\nBackup: ' + line(b.career) + '\nThis device now: ' + line(C.s) +
+      '\n\nThe career on this device will be replaced.')) return;
+    C.restore(b);
+    applySettings();
+    SA.Audio.play('buy');
+    goHub();
+    SA.UI.toast('Career restored!');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Updates. A home-screen app can sit paused in the background for days, so whenever the game
+  // comes back on screen it reads version.js from the server. A higher number than ours puts an
+  // "Update now" button on the time card and in Settings.
+  let lastCheck = 0;
+  function newer(a, b) {
+    const pa = String(a).split('.').map(n => parseInt(n, 10) || 0), pb = String(b).split('.').map(n => parseInt(n, 10) || 0);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d > 0; }
+    return false;
+  }
+  // resolves true/false (update waiting or not), or null when the server can't be reached
+  function checkUpdate(force) {
+    if (location.protocol === 'file:' || !window.fetch) return Promise.resolve(false);
+    const now = Date.now();
+    if (!force && now - lastCheck < 60000) return Promise.resolve(!!SA.updateReady);
+    lastCheck = now;
+    return fetch('version.js', { cache: 'no-store' }).then(r => (r.ok ? r.text() : '')).then((txt) => {
+      const m = /SCOOPS_VERSION\s*=\s*['"]([^'"]+)['"]/.exec(txt);
+      if (!m) return force ? null : !!SA.updateReady;
+      SA.updateChecked = true;
+      if (newer(m[1], SA.VERSION) && SA.updateReady !== m[1]) {
+        SA.updateReady = m[1];
+        if (state === 'hub' && document.querySelector('#overlay .hub')) SA.UI.hub(true);
+      }
+      return !!SA.updateReady;
+    }).catch(() => (force ? null : !!SA.updateReady));
+  }
+  // Fetch the new service worker (if any), let it take over, then reload into the new version.
+  function applyUpdate() {
+    SA.Audio.play('click');
+    SA.UI.toast('Updating…');
+    SA.Career.save();
+    let done = false;
+    const go = () => { if (!done) { done = true; location.reload(); } };
+    setTimeout(go, 4000);
+    if (!('serviceWorker' in navigator)) { go(); return; }
+    navigator.serviceWorker.addEventListener('controllerchange', go);
+    navigator.serviceWorker.getRegistration().then((reg) => {
+      if (!reg) return go();
+      return reg.update().then(() => { if (!reg.installing && !reg.waiting) go(); });
+    }).catch(go);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) checkUpdate(); });
 
   // ---------------------------------------------------------------------------
   // Renovation reveal: the parlor before, a sparkle sweep, then the parlor after (with a slow push-in),

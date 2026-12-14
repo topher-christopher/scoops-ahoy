@@ -3,6 +3,10 @@ window.SA = window.SA || {};
 (function (SA) {
   'use strict';
 
+  // Version label from version.js (the one file to bump per release)
+  SA.VERSION = self.SCOOPS_VERSION || '0';
+  SA.BUILD = self.SCOOPS_BUILD || '';
+
   // Portrait phone layout in logical units. Width is fixed; height stretches with the screen.
   // Screen = HUD (top) + spare wall + FLOOR (fixed) + KITCHEN (fixed, bottom).
   SA.W = 360;
