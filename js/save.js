@@ -5,11 +5,11 @@
 
   const KEY = 'scoopsAhoy.career.v1';
   const ARCADE_REFUND = 4000;
-  const STARTER = ['cone', 'cup', 'butterscotch', 'chocolate', 'strawberry', 'whip', 'cherry'];
+  const STARTER = ['cone', 'cup', 'vanilla', 'chocolate', 'strawberry', 'whip', 'cherry'];
 
   function fresh() {
     return {
-      version: 3,
+      version: 4,
       shiftsWorked: 0,
       seniority: 0,
       careerTips: 0,
@@ -28,6 +28,8 @@
       cleanShifts: 0,                       // shifts finished with zero walkouts (career)
       zone: 'parlor',                       // clock-in location
       notices: [],                          // one-time notes for the time card
+      newItems: {},                         // menu items still wearing their NEW sticker: shifts left
+      upSeen: 1,                            // the rank at which you last opened the Upgrades tab
       day: { date: '', count: 0 },          // shifts played on the last day you played
       sched: { date: '', left: SA.SCHED_PER_DAY }, // scheduled shifts available (they save up)
       lastPlayed: '',
@@ -98,7 +100,27 @@
       merged.notices.push('Your Mini Arcade Cabinet went back to the supplier for a full ' + SA.fmtMoney(ARCADE_REFUND) +
         ' refund. The new Palace Arcade cabinet is Renovation Chapter 5 in the Tip Jar Shop.');
     }
-    merged.version = 3;
+    merged.newItems = Object.assign({}, data.newItems || {});
+    if (!data.upSeen) merged.upSeen = 1;
+    // v4: Classic Vanilla replaced USS Butterscotch as a starter flavor, and Butterscotch became a
+    // menu license at Cone Specialist. Careers that are already there keep it on the house.
+    if (!(data.version >= 4)) {
+      merged.licenses = Object.assign({}, merged.licenses);
+      const keep = merged.rank >= 3;
+      if (keep) merged.licenses.lic_butterscotch = true;
+      if (merged.shiftsWorked > 0) {
+        merged.newItems.vanilla = SA.NEW_ITEM_SHIFTS;
+        merged.notices.push(keep
+          ? 'Classic Vanilla joined the starter flavors. USS Butterscotch is now a menu license, and you keep yours on the house.'
+          : 'Classic Vanilla replaced USS Butterscotch as a starter flavor. Butterscotch is now a menu license you can buy at Cone Specialist.');
+      }
+      const d = merged.daily;
+      if (d && !keep) { // today's special and goals can't ask for a flavor you no longer carry
+        if (d.special === 'butterscotch') d.special = 'vanilla';
+        (d.goals || []).forEach(g => { if (g.p === 'butterscotch') g.p = 'vanilla'; });
+      }
+    }
+    merged.version = 4;
     return merged;
   }
 
@@ -361,6 +383,8 @@
     s.bestNet = Math.max(s.bestNet, stub.net);
     s.floats = (s.floats || 0) + (stub.floats || 0);
     if (stub.walkouts === 0 && stub.served > 0) s.cleanShifts = (s.cleanShifts || 0) + 1;
+    // new menu items lose their NEW sticker after a few shifts
+    for (const k in s.newItems) { s.newItems[k] -= 1; if (s.newItems[k] <= 0) delete s.newItems[k]; }
     // loyalty punch cards (the paystub already paid any VIP windfall)
     if (stub.loyal) for (const t in stub.loyal) s.loyal[t] = (s.loyal[t] || 0) + stub.loyal[t];
 
@@ -484,14 +508,55 @@
     if (s.rank < r.rank) return 'rank';
     return 'open';
   }
-  function equipState(id) {
-    const e = SA.EQUIP.find(x => x.id === id);
-    if (!e) return null;
+  // Upgrades: lines of levels bought in order (SA.UPGRADES)
+  function hasExtraFlavor() { return ownedList('scoop').some(f => !!SA.ING[f].license); }
+  // 'owned' | 'needs' (the level before it first) | 'rank' | 'flavor' (needs a licensed flavor) | 'open'
+  function upgradeState(id) {
+    const lv = SA.UPGRADE_LEVELS[id];
+    if (!lv) return null;
     if (s.gear[id]) return 'owned';
-    if (s.rank < e.rank) return 'rank';
-    if (e.needs && !s.gear[e.needs]) return 'needs';
+    const u = SA.UPGRADES.find(x => x.id === lv.line);
+    if (lv.lv > 1 && !s.gear[u.levels[lv.lv - 2].id]) return 'needs';
+    if (s.rank < lv.rank) return 'rank';
+    if (lv.needsFlavor && !hasExtraFlavor()) return 'flavor';
     return 'open';
   }
+  // a line's progress: { u, level, max, next (the next level to buy, or null), state }
+  function lineInfo(lineId) {
+    const u = SA.UPGRADES.find(x => x.id === lineId);
+    const level = SA.lineLevel(lineId, s.gear);
+    const next = u.levels[level] || null;
+    return { u, level, max: u.levels.length, next, state: next ? upgradeState(next.id) : 'max' };
+  }
+  function licenseOpen(l) { return !s.licenses[l.id] && s.rank >= l.rank; }
+  // what you could buy right now in the Upgrades tab: open next levels and menu licenses you can afford
+  function affordable() {
+    const out = [];
+    for (const u of SA.UPGRADES) {
+      const li = lineInfo(u.id);
+      if (li.next && li.state === 'open' && s.wallet >= li.next.cost) out.push({ kind: 'upgrade', id: li.next.id, line: u.id, name: u.name + (li.max > 1 ? ' Lv ' + (li.level + 1) : ''), cost: li.next.cost });
+    }
+    for (const l of SA.LICENSES) if (licenseOpen(l) && s.wallet >= l.cost) out.push({ kind: 'license', id: l.id, name: l.name, cost: l.cost });
+    return out;
+  }
+  // the upgrade the hub suggests after a promotion: the first open one in SA.UPGRADE_PICKS
+  function suggestedUpgrade() {
+    for (const id of SA.UPGRADE_PICKS) {
+      const li = lineInfo(id);
+      if (li.next && li.state === 'open') return li;
+    }
+    return null;
+  }
+  // new upgrades or menu items opened by a promotion you haven't looked at yet
+  function upgradesWaiting() {
+    if (s.rank <= (s.upSeen || 1)) return false;
+    return SA.UPGRADES.some(u => u.levels.some(lv => lv.rank > (s.upSeen || 1) && lv.rank <= s.rank && !s.gear[lv.id])) ||
+      SA.LICENSES.some(l => l.rank > (s.upSeen || 1) && l.rank <= s.rank && !s.licenses[l.id]);
+  }
+  function seeUpgrades() { if ((s.upSeen || 1) < s.rank) { s.upSeen = s.rank; save(); } }
+  // Menu Bonus: every licensed menu item adds a little to every order tip
+  function menuBonus() { return SA.LICENSES.reduce((a, l) => a + (s.licenses[l.id] ? (l.menu || 0) : 0), 0) / 100; }
+  function isNewItem(id) { return (s.newItems && s.newItems[id] > 0) || false; }
 
   function buy(kind, id) {
     let item, cost;
@@ -499,17 +564,13 @@
       item = SA.LICENSES.find(l => l.id === id);
       if (!item || s.licenses[id] || s.rank < item.rank) return false;
       cost = item.cost;
-    } else if (kind === 'gear') {
-      item = SA.GEAR.find(g => g.id === id);
-      if (!item || s.gear[id] || s.rank < SA.GEAR_TIER_RANK[item.tier]) return false;
+    } else if (kind === 'upgrade') {
+      item = SA.UPGRADE_LEVELS[id];
+      if (!item || upgradeState(id) !== 'open') return false;
       cost = item.cost;
     } else if (kind === 'decor') {
       item = SA.DECOR.find(d => d.id === id);
       if (!item || s.decor[id] || s.rank < (item.rank || 1)) return false;
-      cost = item.cost;
-    } else if (kind === 'equip') {
-      item = SA.EQUIP.find(e => e.id === id);
-      if (!item || equipState(id) !== 'open') return false;
       cost = item.cost;
     } else if (kind === 'reno') {
       item = SA.RENOS.find(r => r.id === id);
@@ -526,8 +587,10 @@
     } else return false;
     if (s.wallet < cost) return false;
     s.wallet -= cost;
-    if (kind === 'license') s.licenses[id] = true;
-    else if (kind === 'gear' || kind === 'equip') s.gear[id] = true;
+    if (kind === 'license') {
+      s.licenses[id] = true;
+      item.items.forEach(it => { s.newItems[it] = SA.NEW_ITEM_SHIFTS; }); // NEW sticker for its first shifts
+    } else if (kind === 'upgrade') s.gear[id] = true;
     else if (kind === 'reno') s.reno[id] = true;
     else if (kind === 'decor') s.decor[id] = true;
     else if (kind === 'uniform') { s.uniforms[id] = true; s.uniform = id; }
@@ -545,6 +608,7 @@
     prestigeMult, reviewInfo, promotionStatus, checkPromotions, commitShift,
     uniformDef, ownsUniform, wear, buy, fmtSen, todayStr, daysBetween,
     zoneDef, setZone, shiftZone, look, loyaltyLevel, loyaltyInfo, loyaltyPerk, favReady, vipTypes,
-    earnInfo, earnedUniforms, uniformPerk, renoState, equipState, pinSetsDone, pinBonus,
+    earnInfo, earnedUniforms, uniformPerk, renoState, pinSetsDone, pinBonus,
+    upgradeState, lineInfo, affordable, suggestedUpgrade, upgradesWaiting, seeUpgrades, menuBonus, isNewItem, hasExtraFlavor, licenseOpen,
   };
 })(window.SA);

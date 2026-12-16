@@ -34,7 +34,7 @@ scoop, and the same parts appear on the belt, tickets, recipe strip, pass and ta
 | `vessel.cone` | 24 × 30 | 72 × 90 | bottom centre (the tip) | Scoops stack from the top edge |
 | `vessel.cup` | 26 × 26 | 78 × 78 | bottom centre | Scoops stack from the top edge |
 | `vessel.boat` | 48 × 16 | 144 × 48 | bottom centre | Scoops sit side by side |
-| `scoop.butterscotch`, `.chocolate`, `.strawberry`, `.mint`, `.jubilee` | 22 × 20 | 66 × 60 | centre of the ball | Stacked 9.5 units apart |
+| `scoop.vanilla`, `.chocolate`, `.strawberry`, `.mint`, `.butterscotch`, `.jubilee` | 22 × 20 | 66 × 60 | centre of the ball | Stacked 9.5 units apart |
 | `sauce.fudge`, `sauce.caramel` | 22 × 16 | 66 × 48 | 11, 10 = top scoop's centre | Drizzle over the top scoop |
 | `topping.whip` | 18 × 18 | 54 × 54 | bottom centre | Sits on the top scoop |
 | `topping.cherry` | 12 × 16 | 36 × 48 | 6, 14 | Goes on the whip, or on the scoop |
@@ -84,7 +84,7 @@ on top by the game.
 
 | Slot | Box | PNG at 3× | Anchor | Notes |
 |---|---|---|---|---|
-| `icon.<ingredient>` | 32 × 32 | 96 × 96 | centre | Thumb-bar and recipe-strip icon. Ingredient ids: `cone cup boat butterscotch chocolate strawberry mint jubilee fudge caramel whip cherry sprinkles oreo chocsauce strawpuree rootbeer cola malt` |
+| `icon.<ingredient>` | 32 × 32 | 96 × 96 | centre | Thumb-bar and recipe-strip icon. Ingredient ids: `cone cup boat vanilla chocolate strawberry mint butterscotch jubilee fudge caramel whip cherry sprinkles oreo chocsauce strawpuree rootbeer cola malt` |
 | `icon.trash`, `icon.dump`, `icon.glass` | 32 × 32 | 96 × 96 | centre | Trash button; fountain-mode DUMP button; the glass chip on the float recipe strip |
 | `decor.portholes` | 24 × 24 | 72 × 72 | centre | Drawn twice on the back wall |
 | `decor.wheel` | 28 × 28 | 84 × 84 | centre | Back wall |
@@ -101,6 +101,7 @@ on top by the game.
 | `decor.chandelier` | 36 × 40 | 108 × 120 | 18, 14 (the wheel's centre, x 137, y 15) | Ship's wheel chandelier; replaces the plain wheel. The globes hang below the wheel over the wall trim |
 | `decor.captain` | 40 × 58 | 120 × 174 | top-left (kitchen x 222, y 112) | Captain's Quarters door in the kitchen wall, behind the belt |
 | `host` | 52 × 76 | 156 × 228 | 26, 74 (between the feet) | The Podium Host, who walks guests from the line to their booth |
+| `busboy` | 52 × 76 | 156 × 228 | 26, 74 (between the feet) | The Bus Boy who clears dirty tables. The grey bus tub is drawn on top while he carries it |
 | `podium` | 16 × 26 | 48 × 78 | bottom centre | Host podium beside the door |
 | `rope.post` | 6 × 16 | 18 × 48 | bottom centre | One velvet-rope post (drawn 4 times along the line; the red rope is drawn between them) |
 | `samples.tray` | 16 × 8 | 48 × 24 | bottom centre | Waffle-cone sample tray on the podium |

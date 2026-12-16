@@ -21,14 +21,14 @@
     if (sh.fz && sh.fz.mode) { // soda fountain: scoops on top, the chrome taps below
       const g = sh.fz.glass || {};
       rows = [
-        C.ownedList('scoop').map((id, i) => ({ id, key: 'QWERT'[i], group: 'scoop', fountain: true, done: !!g.scoop })),
+        C.ownedList('scoop').map((id, i) => ({ id, key: 'QWERTY'[i], group: 'scoop', fountain: true, done: !!g.scoop })),
         C.ownedList('soda').map((id, i) => ({ id, key: 'ASD'[i], group: 'soda', done: !!g.soda })).concat([{ id: 'dump', key: '␣', group: 'trash' }]),
       ];
     } else {
       const v = C.ownedList('vessel').map((id, i) => ({ id, key: '123'[i], group: 'vessel', disabled: secret }));
       const mid = secret
         ? ['chocsauce', 'strawpuree'].map((id, i) => ({ id, key: 'QW'[i], group: 'pizzasauce' }))
-        : C.ownedList('scoop').map((id, i) => ({ id, key: 'QWERT'[i], group: 'scoop' }));
+        : C.ownedList('scoop').map((id, i) => ({ id, key: 'QWERTY'[i], group: 'scoop' }));
       const sauces = C.ownedList('sauce').map((id, i) => ({ id, key: 'AS'[i], group: 'sauce', disabled: secret }));
       const tops = C.ownedList('topping').map((id, i) => ({ id, key: 'ZXCV'[i], group: 'topping' }));
       rows = [v.concat(mid), sauces.concat(tops, [{ id: 'trash', key: '␣', group: 'trash' }])];
@@ -144,9 +144,11 @@
       items.push({ y: p.y, f: () => drawGroup(ctx, p, p.x, p.y, t, p.walking ? 'walk' : 'stand', sh.selected === p) });
     }
     const sv = sh.server;
-    items.push({ y: sv.y + 0.5, f: () => Ar.drawServer(ctx, sv.x, sv.y, t, sv.walking, sv.hands, sh.uniform, { tele: sh.tele }) });
+    items.push({ y: sv.y + 0.5, f: () => Ar.drawServer(ctx, sv.x, sv.y, t, sv.walking, sv.hands, sh.uniform, { tele: sh.tele, skates: sh.skateLv }) });
     const hs = sh.host;
     if (hs && hs.mode) items.push({ y: hs.y, f: () => Ar.drawHost(ctx, hs.x, hs.y, t, sh.uniform, hs.walking) });
+    const bb = sh.busboy;
+    if (bb && bb.mode) items.push({ y: bb.y, f: () => Ar.drawBusboy(ctx, bb.x, bb.y, t, bb.walking, bb.carrying, bb.mode === 'bus') });
     items.push({ y: L.pass.y + 1, f: () => { drawPass(ctx, sh); drawTray(ctx, sh, t); } });
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.f();
@@ -378,7 +380,8 @@
       if (p.state === 'read') Ar.drawBubble(ctx, bx, by, 'read', t);
       else if (p.state === 'ready') Ar.drawBubble(ctx, bx, by, p.T.secret ? 'secret' : 'hand', t);
       else if (p.state === 'waitFood') Ar.drawBubble(ctx, bx, by, 'ticket', t, p.ticket ? p.ticket.color : P.red);
-      if (p.drink && !p.drink.served) drawDrinkBadge(ctx, b, p, t);
+      // a float order shows on the ticket rail; only if the rail has no room for it does the booth show it
+      if (p.drink && !p.drink.served && !sh.floatOnRail(p)) drawDrinkBadge(ctx, b, p, t);
       if (p.T.critic) pill(ctx, b.x + b.w / 2, b.y - 2, 'FOOD CRITIC', P.ink, P.gold, 7);
       else if (p.regular) pill(ctx, b.x + b.w / 2, b.y - 2, '★ REGULAR: ' + p.regular.name.toUpperCase(), P.ink, P.gold, 7);
       else if (p.T.secret && p.state !== 'eat') pill(ctx, b.x + b.w / 2, b.y - 2, 'INSIDER', '#fff', P.pink, 7);
@@ -548,7 +551,10 @@
     const Ar = A(), P = Ar.P;
     const g = SA.railGeom(sh.railMax);
     sh.tickets.forEach((tk, i) => drawTicket(ctx, sh, tk, ticketX(i, sh), g.w, t));
-    for (let i = sh.tickets.length; i < sh.railMax; i++) {
+    // float orders whose desserts are done ride on a float slip of their own in the next free spot
+    let n = sh.tickets.length;
+    for (const p of sh.floatSlips()) { if (n >= sh.railMax) break; drawFloatSlip(ctx, sh, p, ticketX(n, sh), g.w, t); n++; }
+    for (let i = n; i < sh.railMax; i++) {
       ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = 'rgba(255,230,190,0.35)'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.roundRect(ticketX(i, sh) + 1, 9, g.w - 2, K.ticketH - 2, 5); ctx.stroke(); ctx.restore();
     }
@@ -603,9 +609,12 @@
       }
     }
     const hid = (!it.revealed && it.hidden >= 0) ? it.hidden : -1;
+    // their float order rides along at the bottom of the ticket
+    const dk = tk.party && tk.party.drink && !tk.party.drink.served ? tk.party.drink : null;
+    const FLH = dk ? 13 : 0;
 
     // picture on the left
-    const bodyTop = y + HEAD + 2, bodyBot = y + h - 7, bodyH = bodyBot - bodyTop;
+    const bodyTop = y + HEAD + 2, bodyBot = y + h - 7 - FLH, bodyH = bodyBot - bodyTop;
     const pw = w >= 100 ? 30 : 22;
     const vw = r.kind === 'pizza' ? 44 : r.vessel === 'boat' ? 52 : 30;
     Ar.drawBuild(ctx, r, x + 3 + pw / 2, bodyBot - 1, Math.min(0.62, (bodyH - 2) / buildHeight(r), pw / vw), { hidden: hid });
@@ -655,14 +664,79 @@
         px += 4;
       });
     });
-    if (tk.party) {
-      const k = SA.clamp(tk.party.hearts / tk.party.max, 0, 1);
-      Ar.rr(ctx, x + 5, y + h - 4.5, w - 10, 2.5, 1.2, '#e9e1d4');
-      Ar.rr(ctx, x + 5, y + h - 4.5, (w - 10) * k, 2.5, 1.2, k > 0.5 ? '#2ec27e' : k > 0.25 ? '#f4a261' : '#e63946');
-    }
+    if (dk) drawFloatLine(ctx, dk, x + 3, y + h - 6.5 - FLH, w - 6, 12, t, sh);
+    if (tk.party) heartsBar(ctx, tk.party, x, y + h, w);
     if (focused) { ctx.save(); ctx.strokeStyle = P.gold; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(x - 2, y - 2, w + 4, h + 4, 7); ctx.stroke(); ctx.restore(); }
     if (tk.secret && Math.floor(t * 3) % 2 && !focused) { ctx.save(); ctx.strokeStyle = P.pink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(x - 1.5, y - 1.5, w + 3, h + 3, 6); ctx.stroke(); ctx.restore(); }
     Ar.shape(ctx, '#d4a72c', p => p.roundRect(x + w / 2 - 7, y - 4, 14, 6, 2), { cel: false, lw: 1 });
+  }
+
+  function heartsBar(ctx, p, x, yb, w) { // the party's patience along the bottom of a ticket
+    const Ar = A(), k = SA.clamp(p.hearts / p.max, 0, 1);
+    Ar.rr(ctx, x + 5, yb - 4.5, w - 10, 2.5, 1.2, '#e9e1d4');
+    Ar.rr(ctx, x + 5, yb - 4.5, (w - 10) * k, 2.5, 1.2, k > 0.5 ? '#2ec27e' : k > 0.25 ? '#f4a261' : '#e63946');
+  }
+
+  // A float order as one line: soda tap + its word, then the scoop + its word, in a blue pill
+  // (green with a check once it's made). Shrinks to fit; on a narrow ticket the words get smaller.
+  function drawFloatLine(ctx, d, x, y, w, h, t, sh) {
+    const Ar = A(), P = Ar.P, made = d.made;
+    const fresh = d.t != null && sh && sh.t - d.t < 1.2 && !made; // just asked for: a quick pulse
+    if (fresh) { ctx.save(); ctx.globalAlpha = 0.5 * (1 - (sh.t - d.t) / 1.2); ctx.fillStyle = '#8fe3f4'; ctx.beginPath(); ctx.roundRect(x - 2, y - 2, w + 4, h + 4, (h + 4) / 2); ctx.fill(); ctx.restore(); }
+    Ar.shape(ctx, made ? '#d8f3dc' : '#dff2fc', p => p.roundRect(x, y, w, h, h / 2), { cel: false, lw: 1, ol: made ? '#2ec27e' : '#2a7ab8' });
+    const is = h + 2, cy = y + h / 2 + 0.3;
+    const words = [SA.ING[d.soda].short, SA.ING[d.scoop].short];
+    const tail = made ? '✓' : d.sig ? '♥' : '';
+    const tag = 'FLOAT';
+    const room = w - 6 - (tail ? 8 : 0);
+    const width = (fs, withTag, plus) => (withTag ? Ar.measure(ctx, tag, fs) + 3 : 0) + 2 * is + Ar.measure(ctx, words[0], fs) + Ar.measure(ctx, words[1], fs) + (plus ? Ar.measure(ctx, '+', fs) + 4 : 2);
+    let fs = 7, withTag = true, plus = true;
+    while (fs > 5.5 && width(fs, withTag, plus) > room) { if (withTag) withTag = false; else if (plus) plus = false; else fs -= 0.5; }
+    let px = x + 4;
+    if (withTag) { Ar.text(ctx, tag, px, cy, { size: fs, col: made ? '#1b7a4b' : '#2a7ab8', align: 'left' }); px += Ar.measure(ctx, tag, fs) + 3; }
+    [d.soda, d.scoop].forEach((id, i) => {
+      if (i === 1) { if (plus) { Ar.text(ctx, '+', px + 1, cy, { size: fs, col: '#5a7a90', align: 'left' }); px += Ar.measure(ctx, '+', fs) + 4; } else px += 2; }
+      ctx.drawImage(Ar.iconSprite(id, 0.4).cv, px - 1.5, cy - is / 2 - 0.3, is, is);
+      px += is - 2;
+      const lw = Ar.measure(ctx, words[i], fs);
+      Ar.text(ctx, words[i], px, cy, { size: fs, col: P.ink, align: 'left' });
+      px += lw;
+      if (sh && id === sh.special) Ar.text(ctx, '★', px - lw - is + 3.5, cy - is / 2 + 2.5, { size: 6, col: '#f2b705', ol: P.ink, olw: 1.5 });
+    });
+    if (tail) Ar.text(ctx, tail, x + w - 6, cy, { size: 7.5, col: made ? '#2ec27e' : '#ff4fa3', ol: '#fff', olw: 2 });
+  }
+
+  // A float slip: a party's float order on its own ticket once their desserts have left the rail
+  function drawFloatSlip(ctx, sh, p, x, w, t) {
+    const Ar = A(), P = Ar.P, d = p.drink, b = p.booth;
+    const h = K.ticketH, y = 9, HEAD = 13;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.roundRect(x + 1.5, y + 2.5, w, h, 5); ctx.fill();
+    Ar.shape(ctx, '#eef8fd', q => q.roundRect(x, y, w, h, 5), { cel: false, lw: 1.3 });
+    ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, h, 5); ctx.clip();
+    ctx.fillStyle = b.color; ctx.fillRect(x, y, w, HEAD);
+    ctx.restore();
+    Ar.text(ctx, (w >= 100 ? 'BOOTH ' : '') + b.id + ' · FLOAT', x + 5, y + 7, { size: 7.5, col: '#fff', align: 'left' });
+    if (d.sig) Ar.text(ctx, '♥', x + w - 8, y + 7, { size: 7.5, col: '#fff' });
+    const bodyTop = y + HEAD + 2, bodyBot = y + h - 7, bodyH = bodyBot - bodyTop;
+    const pw = w >= 100 ? 30 : 22;
+    Ar.drawBuild(ctx, { kind: 'drink', soda: d.soda, scoop: d.scoop }, x + 3 + pw / 2, bodyBot - 1, Math.min(0.6, (bodyH - 2) / 40, pw / 24));
+    ctx.fillStyle = 'rgba(120,96,60,0.16)'; ctx.fillRect(x + pw + 5, bodyTop + 2, 1, bodyH - 4);
+    const tx0 = x + pw + 9, colW = x + w - 4 - tx0, lh = 11, is = 13.5;
+    const rows = [d.soda, d.scoop];
+    const y0 = bodyTop + (d.made ? 2 : 6);
+    rows.forEach((id, i) => {
+      const cy = y0 + lh * (i + 0.5), label = SA.ING[id].short;
+      let fs = 8.5; while (fs > 5.5 && is + Ar.measure(ctx, label, fs) > colW) fs -= 0.5;
+      ctx.drawImage(Ar.iconSprite(id, 0.4).cv, tx0 - 1.5, cy - is / 2, is, is);
+      Ar.text(ctx, label, tx0 + is, cy + 0.5, { size: fs, col: P.ink, align: 'left' });
+      if (id === sh.special) Ar.text(ctx, '★', tx0 + 1.5, cy - is / 2 + 2.5, { size: 6.5, col: '#f2b705', ol: P.ink, olw: 1.6 });
+    });
+    if (d.made) {
+      const inHand = sh.server.hands.some(k => k && k.kind === 'drink' && k.item.party === p);
+      pill(ctx, tx0 + colW / 2, y0 + lh * 2 + 6, inHand ? '✓ IN HAND' : '✓ ON THE TRAY', '#fff', '#2ec27e', 6.5);
+    }
+    heartsBar(ctx, p, x, y + h, w);
+    Ar.shape(ctx, '#d4a72c', q => q.roundRect(x + w / 2 - 7, y - 4, 14, 6, 2), { cel: false, lw: 1 });
   }
 
   // The recipe strip: the focused ticket's current item as a checklist against the active build.
@@ -757,6 +831,8 @@
   function drawBar(ctx, sh, t) {
     const Ar = A(), P = Ar.P;
     const lay = barLayout(sh);
+    const fresh = sh.newItems || {};
+    const need = Object.keys(fresh).length ? sh.nextNeeded() : [];
     for (const b of lay.buttons) {
       const pressed = sh.belt.press[b.id] > 0;
       const oy = pressed ? 2 : 0;
@@ -770,6 +846,16 @@
       Ar.text(ctx, label, b.x + b.w / 2, b.y + b.h - 9 + oy, { size: b.w < 40 ? 6.5 : 7.5, col: P.ink });
       if (SA.showKeys && b.key) Ar.text(ctx, b.key, b.x + 6, b.y + 7 + oy, { size: 6.5, col: '#a39377' });
       if (b.disabled || b.done) { ctx.save(); ctx.globalAlpha = b.done ? 0.4 : 0.62; ctx.fillStyle = P.navy3; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h - 2, 9); ctx.fill(); ctx.restore(); }
+      else if (fresh[b.id] > 0) { // a brand-new menu item: NEW sticker, and it glows when the order needs it
+        if (need.indexOf(b.id) >= 0) {
+          ctx.save(); ctx.strokeStyle = P.gold; ctx.lineWidth = 3; ctx.shadowColor = P.gold; ctx.shadowBlur = 8;
+          ctx.globalAlpha = 0.65 + 0.35 * Math.sin(t * 9);
+          ctx.beginPath(); ctx.roundRect(b.x - 1.5, b.y - 1.5 + oy, b.w + 3, b.h + 1, 10); ctx.stroke(); ctx.restore();
+        }
+        ctx.save(); ctx.translate(b.x + b.w - 7, b.y + 4 + oy); ctx.rotate(0.18);
+        pill(ctx, 0, 0, 'NEW', '#fff', '#e63946', 6);
+        ctx.restore();
+      }
     }
     if (sh.fz && sh.fz.mode) { // a tab over the bar so the switch to fountain controls is obvious
       pill(ctx, 46, K.barY - 2, '🥤 FOUNTAIN', '#fff', '#2a7ab8', 7);

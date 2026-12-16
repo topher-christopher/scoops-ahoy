@@ -13,16 +13,29 @@ your tips on gear, menu licenses and decor.
 - **Secret Menu:** at Senior Cone Artist the brass switch puts cookie-dough crusts on the belt
   for dessert pizzas.
 - **Chrome Soda Fountain** (Junior Scooper): guests ask for floats, especially with big orders
-  or when they get impatient. Tap the fountain, drop their scoop, pull their soda tap (Root Beer,
+  or when they get impatient. The float shows as a blue FLOAT line on their ticket (or a float slip
+  of its own once the desserts are done). Tap the fountain, drop their scoop, pull their soda tap (Root Beer,
   Cherry Cola, and Sweet Cream Malt from Senior Cone Artist), then carry the float from the tray
   at the end of the counter. A float restores +2♥ (malts +2.5♥) and tips +$5 (+$7).
 - **Mall locations:** pick where you clock in on the time card. The Main Parlor; the Palace Arcade
   Snack Kiosk (Cone Specialist: quick orders, crowds of Arcade Kids, +15% speed tips); the Food
   Court Atrium (Assistant Shift Lead: two 4-top booths and cinema let-outs). The After-Hours Rift
   (Shift Supervisor) adds telekinesis: +2 carry slots, and tables bus themselves as you pass.
-- **Host podium:** a velvet rope slows the line's patience loss, a sample tray refills
-  everyone's hearts once per rush wave, and at Assistant Shift Lead a Podium Host walks guests who
-  have waited a few seconds to booths that fit them exactly.
+- **Upgrades:** the Upgrades button on the staff ID (its bubble counts what you can afford) opens
+  one box per upgrade: what it does for you now, the next level, and what comes later. A promotion
+  that opens new upgrades puts a nudge on the time card.
+- **Host Stand** (4 levels): a velvet rope slows the line's patience loss, a sample tray refills
+  everyone's hearts once per rush wave (needs a new flavor to sample), a Podium Host seats guests
+  who have waited a few seconds, and the Head Host seats faster and uses bigger booths. The host
+  takes a $3 tip-out per party instead of you earning the match bonus.
+- **Bus Boy** (4 levels, from Junior Scooper): clears a dirty table every 20, 12, then 6 seconds,
+  and at Starcourt Manager the Head Busser clears every table as guests leave. He takes a $1–2
+  tip-out per table, and the tidy bonus is his.
+- **Roller Skates** (3 levels): +25%, +40%, +55% floor speed, stacking with the Carhop uniform.
+- **Menu:** Vanilla, Chocolate and Strawberry to start; Mint Chip, USS Butterscotch and Cherries
+  Jubilee are licenses, along with toppings, sauces and the banana boat. Every license adds a Menu
+  Bonus (+2–4%) to every order tip, and a new item's button wears a NEW sticker and glows when the
+  order needs it for its first 3 shifts.
 - **Renovations:** six chapters transform the main parlor, each with a before-and-after reveal,
   a perk that works at every location, and a Starcourt Courier postcard for the breakroom
   corkboard.
@@ -51,7 +64,7 @@ your tips on gear, menu licenses and decor.
   per scoop, three daily goals with tip bonuses, and a welcome-back bonus after 2+ days away.
 - **Regulars:** seven mall regulars get to know you as you play on back-to-back days. They
   order "the usual", wait longer and tip 25% more; a break only fades them slowly.
-- **Tip Jar Shop:** menu licenses, gear, fountain and podium equipment, renovations, decor,
+- **Tip Jar Shop:** upgrades and menu licenses, renovations, decor,
   uniforms and collectible locker pins, priced against measured earnings so a typical player can
   buy each rank's functional items shortly before the next promotion. The rotation adds Closing Sprints (every 4th shift), Weekend Mall Madness
   (every 7th, from Assistant Shift Lead) and an optional After-Hours Rift mode (from Shift
@@ -109,12 +122,12 @@ home-screen app.
 | Pick up a finished order | Tap it on the PICK UP counter | |
 | Focus a ticket | Tap it on the rail (tap the recipe strip to cycle) | `Tab` |
 | Vessel | Bottom buttons, first row | `1` `2` `3` |
-| Scoops (bottom → top) | Bottom buttons, first row | `Q` `W` `E` `R` `T` |
+| Scoops (bottom → top) | Bottom buttons, first row | `Q` `W` `E` `R` `T` `Y` |
 | Sauce | Bottom buttons, second row | `A` `S` |
 | Toppings | Bottom buttons, second row | `Z` `X` `C` `V` |
 | Trash the active coaster | Swipe down on the belt, or TRASH | `Space` |
 | Secret Menu switch | The brass switch at the right of the recipe strip | `B` |
-| Soda fountain | Tap the chrome fountain right of the belt, then a scoop and a soda tap (tap it again to dump) | `F`, then `Q`–`T` and `A` `S` `D` |
+| Soda fountain | Tap the chrome fountain right of the belt, then a scoop and a soda tap (tap it again to dump) | `F`, then `Q`–`Y` and `A` `S` `D` |
 | Pick up / hand out a float | Tap it on the FLOATS tray, then tap the booth | |
 | Free samples for the line | The SAMPLES button over the line (once per rush wave) | `G` |
 | Pause | ⏸ top right | `Esc` / `P` |

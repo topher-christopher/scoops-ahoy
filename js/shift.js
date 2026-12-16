@@ -46,7 +46,9 @@
       const hands = 2 + (s.gear.tray ? 1 : 0) + (this.perk.hands || 0) + (this.rift ? 2 : 0); // Rift: telekinetic trays
       const home = SA.LAYOUT.serverHome;
       this.server = { x: home.x, y: home.y, tasks: [], current: null, actT: 0, hands: new Array(hands).fill(null), walking: false };
-      this.srvSpeed = 64 * (s.gear.skates ? 1.25 : 1) * (1 + (this.perk.speed || 0));
+      // Roller Skates line (walk, skates, ball bearings, rocket skates) x the Carhop uniform perk
+      this.skateLv = SA.lineLevel('skates', s.gear);
+      this.srvSpeed = 64 * (SA.SKATES[this.skateLv] || 1) * (1 + (this.perk.speed || 0));
       this.tele = this.rift;
       this.chain = { type: null, count: 0, flash: 0, hold: 0, saved: 0 };
       this.grace = (this.reno.lights ? 1.5 : 0) + (this.perk.grace || 0); // hustle chain grace window (s)
@@ -57,7 +59,7 @@
         orderTips: 0, matchBonus: 0, hustle: 0, catering: 0, served: 0, secret: 0, walkouts: 0, trashed: 0,
         bestCombo: 0, dirtySec: 0, criticRave: false, criticWalk: false, speedServes: 0, turnedAway: 0, orders: 0, bestChain: 0,
         soda: 0, floats: 0, spilled: 0, spillFee: 0, fav: 0, favServed: 0, samples: 0, tele: 0, hosted: 0, loyal: {},
-        wrong: 0, wrongFee: 0, rescued: 0,
+        wrong: 0, wrongFee: 0, rescued: 0, crewBus: 0, busCut: 0, hostCut: 0,
       };
       // soda fountain: the float tray on the counter replaces the pass's 5th slot
       this.fountainOn = s.rank >= SA.FOUNTAIN.rank;
@@ -70,8 +72,20 @@
       // host podium: velvet rope slows the line; the Palace Arcade cabinet keeps it entertained
       this.queueMul = this.reno.cabinet ? 0 : (s.gear.rope ? 0.75 : 1);
       this.samples = { owned: !!s.gear.samples, ready: false };
-      // the Podium Host walks a guest who has waited a few seconds to a booth that fits them exactly
-      this.host = s.gear.host ? { cd: 3, wave: 0, note: 0, booth: null, mode: null, x: 0, y: 0, tx: 0, ty: 0 } : null;
+      // Host Stand Lv 3: the Podium Host walks a guest who has waited a few seconds to a booth that
+      // fits them exactly. Lv 4, the Head Host, is quicker and will use a bigger booth.
+      const hostLv = SA.lineLevel('host', s.gear);
+      this.host = hostLv >= 3 ? { cd: 3, wave: 0, note: 0, booth: null, mode: null, x: 0, y: 0, tx: 0, ty: 0, head: hostLv >= 4 } : null;
+      // the Bus Boy (one line of levels): clears dirty tables on his own
+      const busLv = SA.lineLevel('bus', s.gear);
+      if (busLv) {
+        const B = SA.BUSBOY[busLv - 1], home = B.floor ? SA.LAYOUT.busFloor : SA.LAYOUT.busHome;
+        this.busboy = Object.assign({ lv: busLv, cd: 3, mode: B.floor ? 'idle' : null, x: home.x, y: home.y, target: null, actT: 0, carrying: false, walking: false, note: 0 }, B);
+      } else this.busboy = null;
+      // Menu Bonus: every licensed menu item adds a little to every order tip
+      this.menuPct = C.menuBonus();
+      // brand-new menu items glow on the thumb bar when the ticket needs them
+      this.newItems = Object.assign({}, s.newItems || {});
       this.dragging = null; // the party the player is dragging right now (the host leaves them alone)
       // Ship's Galley Whites: finished desserts skip the rest of the belt
       this.express = !!this.perk.express;
@@ -189,6 +203,7 @@
 
       this.updateParties(dt);
       this.updateHost(dt);
+      this.updateBusboy(dt);
       this.updateServer(dt);
       this.updateFountain(dt);
       this.belt.update(dt);
@@ -442,16 +457,23 @@
       p.tx = b.ax; p.ty = b.ay;
       const calm = Math.min(p.max, SA.SEAT_CALM);
       if (p.hearts < calm) { p.hearts = calm; p.flash = 0.8; this.float('♥ SETTLING IN', b.x + b.w / 2, b.y + 54, '#ff9db5'); }
-      // the Podium Host's seating pays the plain match bonus and leaves your hustle chain alone
-      const mult = byHost ? 1 : this.action('seat');
+      SA.Audio.play('seat');
+      // the Podium Host does the seating, so the host gets tipped out of your tips instead of you
+      // earning a match bonus; it leaves your hustle chain alone
+      if (byHost) {
+        const cut = this.host.head ? SA.HEAD_HOST.cut : SA.HOST.cut;
+        this.stats.hostCut += cut; this.stats.hosted++;
+        this.float('HOST SEATED · TIP-OUT -$' + cut, b.x + b.w / 2, b.y + 22, '#ffb3c1');
+        if (this.selected === p) this.selected = null;
+        return true;
+      }
+      const mult = this.action('seat');
       if (p.size === b.cap) {
         this.goalEvent('match', null, 1);
         const bonus = Math.round(8 * mult);
         this.stats.matchBonus += bonus;
-        this.float((byHost ? 'HOST SEATED · MATCH +$' : 'TABLE MATCH +$') + bonus, b.x + b.w / 2, b.y + 22, SA.Art.P.gold);
+        this.float('TABLE MATCH +$' + bonus, b.x + b.w / 2, b.y + 22, SA.Art.P.gold);
       }
-      SA.Audio.play('seat');
-      if (byHost) { if (this.selected === p) this.selected = null; return true; }
       this.flags.seated = true;
       this.selected = null;
       return true;
@@ -474,18 +496,88 @@
       }
       h.cd -= dt;
       if (h.cd > 0) return;
+      const H = h.head ? SA.HEAD_HOST : SA.HOST;
       for (const p of this.queue) {
-        if (p.state !== 'queue' || (p.qT || 0) < SA.HOST.wait || p === this.dragging || p === this.selected) continue;
-        const b = this.booths.find(k => this.canSeat(p, k) && k.cap === p.size);
+        if (p.state !== 'queue' || (p.qT || 0) < H.wait || p === this.dragging || p === this.selected) continue;
+        let b = this.booths.find(k => this.canSeat(p, k) && k.cap === p.size);
+        // the Head Host will use a bigger booth for a party that has waited a while
+        if (!b && h.head && (p.qT || 0) >= H.bigger) b = this.booths.filter(k => this.canSeat(p, k)).sort((x, y) => x.cap - y.cap)[0];
         if (!b) continue;
         this.seat(p, b, true);
-        this.stats.hosted++;
-        h.cd = SA.HOST.cool; h.wave = 1.2; h.note = 5; h.booth = b;
+        h.cd = H.cool; h.wave = 1.2; h.note = 5; h.booth = b;
         h.mode = 'escort'; h.x = p.x + 14; h.y = p.y + 2; h.tx = b.ax + (b.aisleRight === false ? -16 : 16); h.ty = b.ay;
         this.flags.hosted = true;
         return;
       }
       h.cd = 0.5; // nobody fits yet: look again shortly
+    }
+
+    // ---------------------------------------------------------------------------
+    // The Bus Boy comes out from the back by the dish station, clears one dirty table and carries
+    // the tub back; then he takes a break of `cool` seconds. The Head Busser waits on the floor and
+    // goes straight from table to table. He leaves alone tables you've already sent your sailor to.
+    // ---------------------------------------------------------------------------
+    busTarget() {
+      const sv = this.server, bb = this.busboy;
+      const mine = (sv.current ? [sv.current] : []).concat(sv.tasks).filter(k => k.kind === 'booth').map(k => k.booth);
+      const dirty = this.booths.filter(b => b.dirty && (bb.floor || mine.indexOf(b) < 0));
+      return dirty.sort((a, b) => b.dirtyT - a.dirtyT)[0] || null;
+    }
+    walkTo(o, tx, ty, speed, dt) { // moves o toward (tx, ty); true once it's there
+      const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy), sp = speed * dt;
+      o.walking = d > sp;
+      if (d <= sp) { o.x = tx; o.y = ty; return true; }
+      o.x += dx / d * sp; o.y += dy / d * sp;
+      return false;
+    }
+    updateBusboy(dt) {
+      const bb = this.busboy;
+      if (!bb) return;
+      if (bb.cd > 0) bb.cd -= dt;
+      if (bb.note > 0) bb.note -= dt;
+      const home = bb.floor ? SA.LAYOUT.busFloor : SA.LAYOUT.busHome;
+      switch (bb.mode) {
+        case 'bus': { // clearing the table
+          bb.actT -= dt;
+          if (bb.actT > 0) return;
+          if (bb.target && bb.target.dirty) this.crewBus(bb.target);
+          bb.target = null; bb.carrying = !bb.floor; bb.cd = bb.cool;
+          bb.mode = 'back';
+          return;
+        }
+        case 'go': {
+          if (!bb.target || !bb.target.dirty) { // you beat him to it
+            bb.target = this.busTarget();
+            if (!bb.target) { bb.mode = 'back'; return; }
+          }
+          const b = bb.target;
+          const x = b.kind === 'stool' ? b.ax + 16 : b.ax + (b.aisleRight ? -18 : 18);
+          if (this.walkTo(bb, x, b.ay + 2, bb.speed, dt)) { bb.mode = 'bus'; bb.actT = bb.floor ? 0.25 : 0.45; bb.walking = false; }
+          return;
+        }
+        case 'back':
+          if (bb.floor && bb.cd <= 0) { const nb = this.busTarget(); if (nb) { bb.target = nb; bb.mode = 'go'; return; } }
+          if (this.walkTo(bb, home.x, home.y, bb.speed * (bb.carrying ? 1 : 1.2), dt)) { bb.mode = bb.floor ? 'idle' : null; bb.carrying = false; bb.walking = false; }
+          return;
+        default: { // in the back (or, for the Head Busser, waiting on the floor)
+          if (bb.cd > 0) return;
+          const b = this.busTarget();
+          if (!b) { bb.cd = 0.4; return; }
+          if (!bb.mode) { bb.x = home.x; bb.y = home.y; }
+          bb.target = b; bb.mode = 'go';
+        }
+      }
+    }
+    // the Bus Boy's busing: he does the work, so he gets the tidy money and a tip-out from your tips
+    // (no tidy bonus for you); it leaves your hustle chain alone
+    crewBus(b) {
+      b.dirty = false; b.dirtyT = 0;
+      const cut = this.busboy.cut;
+      this.stats.busCut += cut;
+      this.stats.crewBus++;
+      if (!this.stats.crewBusNote) { this.busboy.note = 5; this.busboy.noteBooth = b; this.stats.crewBusNote = true; }
+      this.float('BUS BOY · TIP-OUT -$' + cut, b.x + b.w / 2, b.y + 30, '#ffb3c1');
+      SA.Audio.play('bus');
     }
 
     action(type) {
@@ -909,6 +1001,44 @@
       return this.parties.filter(p => p.drink && !p.drink.made && p.booth && p.state !== 'leave').sort((a, b) => a.drink.t - b.drink.t);
     }
     fountainTarget() { return this.drinkQueue()[0] || null; }
+    // Float orders live on the ticket rail: on their party's ticket while it's up, then as a float
+    // slip of their own in a free spot on the rail once the desserts are done.
+    floatSlips() {
+      return this.parties.filter(p => p.drink && !p.drink.served && p.booth && p.state !== 'leave' &&
+        !(p.ticket && this.tickets.indexOf(p.ticket) >= 0)).sort((a, b) => a.drink.t - b.drink.t);
+    }
+    // is this party's float order showing on the rail? (if the rail is full, the booth shows it instead)
+    floatOnRail(p) {
+      if (p.ticket && this.tickets.indexOf(p.ticket) >= 0) return true;
+      const i = this.floatSlips().indexOf(p);
+      return i >= 0 && i < this.railMax - this.tickets.length;
+    }
+    // the buttons the order you're making needs next (for the NEW-item glow on the thumb bar)
+    nextNeeded() {
+      if (this.fz.mode) {
+        const tgt = this.fountainFocus(), g = this.fz.glass || {};
+        if (!tgt) return [];
+        return [g.scoop ? null : tgt.drink.scoop, g.soda ? null : tgt.drink.soda].filter(Boolean);
+      }
+      const tk = this.focusTicket();
+      const it = tk && tk.items.find(i => !i.done);
+      if (!it) return [];
+      const r = it.recipe, a = this.belt.active();
+      const b = a && a.build && a.build.kind === r.kind ? a.build : null;
+      if (b && b.over) return [];
+      if (r.kind === 'pizza') {
+        if (!b || !b.sauce) return [r.sauce];
+        return r.toppings.filter(t => b.toppings.indexOf(t) < 0).slice(0, 1);
+      }
+      if (!b) return [r.vessel];
+      if (b.vessel !== r.vessel) return [];
+      for (let i = 0; i < r.scoops.length; i++) {
+        if (b.scoops[i] !== r.scoops[i]) return b.scoops.length === i ? [r.scoops[i]] : [];
+      }
+      if (b.scoops.length > r.scoops.length) return [];
+      if (r.sauce && b.sauce !== r.sauce) return b.sauce ? [] : [r.sauce];
+      return r.toppings.filter(t => b.toppings.indexOf(t) < 0).slice(0, 1);
+    }
     // the order the glass in hand is heading for: the oldest one that still fits what's in it
     fountainFocus() {
       const q = this.drinkQueue(), g = this.fz.glass;
@@ -1070,10 +1200,11 @@
       const fl = SA.LAYOUT.floats, FB = SA.FOUNTAIN_BOX;
       const feats = [
         { id: 'partial', above: true, when: () => this.pass.some(r => r.partial), done: () => !this.pass.some(r => r.partial), text: 'Part of a bigger order is on the counter. Make the rest on the belt, then pick it all up together.', at: () => { const ps = SA.LAYOUT.pass, r = this.pass.find(k => k.partial); return { x: ps.x + (r ? r.slot : 2) * ps.slotW + ps.slotW / 2, y: ps.y - 30, zone: 'f' }; } },
-        { id: 'float', when: () => this.fountainOn && !this.fz.mode && !!this.fountainTarget(), done: () => this.flags.fountain, text: 'A guest wants a float (the glass by their booth)! Tap the chrome fountain to set out a frosted glass.', at: () => ({ x: FB.x + FB.w / 2, y: FB.y + 4, zone: 'k' }) },
+        { id: 'float', when: () => this.fountainOn && !this.fz.mode && !!this.fountainTarget(), done: () => this.flags.fountain, text: 'A guest wants a float: see the blue FLOAT line on their ticket. Tap the chrome fountain to set out a frosted glass.', at: () => ({ x: FB.x + FB.w / 2, y: FB.y + 4, zone: 'k' }) },
         { id: 'floatBuild', when: () => this.fz.mode, done: () => this.flags.floatMade || !this.fz.mode, text: 'Drop their scoop, then pull their soda tap. The strip shows what they asked for.', at: () => ({ x: 180, y: SA.KITCHEN.barY + 2, zone: 'k' }) },
         { id: 'floatServe', when: () => this.fz.tray.length > 0, done: () => this.flags.floatPicked, text: 'Float up! Tap it on the counter, then tap their booth. Floats restore hearts and add a tip.', at: () => ({ x: fl.x + fl.w / 2, y: fl.y - 20, zone: 'f' }) },
         { id: 'host', above: true, when: () => !!this.host && this.host.note > 0, done: () => !this.host || this.host.note <= 0, text: 'Your Podium Host just seated a guest who was waiting. They only use booths that fit the party exactly, so the rest is up to you.', at: () => { const b = this.host.booth || this.booths[0]; return { x: b.x + b.w / 2, y: b.y + 20, zone: 'f' }; } },
+        { id: 'busboy', above: true, when: () => !!this.busboy && this.busboy.note > 0, done: () => !this.busboy || this.busboy.note <= 0, text: this.busboy && this.busboy.floor ? 'Your Head Busser clears every table as the guests leave. You never have to bus again!' : 'Your Bus Boy just cleared a table for you (he takes a small tip-out). He comes out from the back every so often; upgrade him and he comes out more.', at: () => { const b = (this.busboy && this.busboy.noteBooth) || this.booths[0]; return { x: b.x + b.w / 2, y: b.y + 20, zone: 'f' }; } },
         { id: 'samples', when: () => this.samplesVisible(), done: () => !this.samples.ready, text: 'Tap SAMPLES to hand mini cones to the whole line: everyone\'s hearts refill. Once per rush wave.', at: () => ({ x: SA.LAYOUT.samples.x, y: SA.LAYOUT.samples.y + 10, zone: 'f' }) },
       ];
       for (const h of (this.hintsOn ? list : []).concat(feats)) if (!seen[h.id] && h.when()) { this.hint = h; break; }
@@ -1120,7 +1251,8 @@
     paystub() {
       const st = this.stats;
       const C = SA.Career;
-      const gross = st.orderTips + st.matchBonus + st.hustle + st.catering + st.soda + st.fav;
+      const menuBonus = Math.round(st.orderTips * this.menuPct); // Menu Bonus on every order tip
+      const gross = st.orderTips + menuBonus + st.matchBonus + st.hustle + st.catering + st.soda + st.fav;
       const shiftBonus = Math.round(gross * (this.type.tipMult - 1));
       const prestigeBonus = Math.round((gross + shiftBonus) * (C.prestigeMult() - 1));
       const pinBonus = Math.round((gross + shiftBonus) * this.pinPct);
@@ -1141,14 +1273,15 @@
         loyalUps.push({ type: t, from: lv0, to: lv1 });
         if (lv1 >= SA.LOYALTY.vipLv && lv0 < SA.LOYALTY.vipLv) windfall += SA.LOYALTY.windfall;
       }
-      const net = Math.max(0, gross + shiftBonus + prestigeBonus + pinBonus + stipend + welcome + goalBonus + windfall - restock - trashFee - wrongFee - spillFee - cleanFee);
+      const busCut = st.busCut, hostCut = st.hostCut; // tip-outs to your Bus Boy and Podium Host
+      const net = Math.max(0, gross + shiftBonus + prestigeBonus + pinBonus + stipend + welcome + goalBonus + windfall - restock - trashFee - wrongFee - spillFee - cleanFee - busCut - hostCut);
       const { stars, sat, clean } = this.starRating();
       return {
         number: this.number, typeId: this.typeId, typeName: this.type.name, typeShort: this.type.short,
         clock: SA.fmtClock(this.type.clock[0]) + ' - ' + SA.fmtClock(this.type.clock[1]),
         scheduled: this.scheduled, credit: this.scheduled ? 1 : 0.25,
         served: st.served, secret: st.secret, walkouts: st.walkouts, bestCombo: st.bestCombo, trashed: st.trashed,
-        orderTips: st.orderTips, matchBonus: st.matchBonus, hustle: st.hustle, catering: st.catering,
+        orderTips: st.orderTips, menuBonus, menuPct: this.menuPct, matchBonus: st.matchBonus, hustle: st.hustle, catering: st.catering, crewBus: st.crewBus, busCut, hostCut,
         shiftBonus, shiftMult: this.type.tipMult, prestigeBonus, prestige: C.s.prestige, pinBonus, pinSets: C.pinSetsDone(),
         stipend, restock, trashFee, wrong: st.wrong, wrongFee, rescued: st.rescued, cleanFee, clean, net, stars, sat, criticRave: st.criticRave,
         soda: st.soda, floats: st.floats, spillFee, spilled: st.spilled, fav: st.fav, favServed: st.favServed, samples: st.samples, tele: st.tele, hosted: st.hosted,

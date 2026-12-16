@@ -39,26 +39,24 @@ window.SA = window.SA || {};
   // ---------------------------------------------------------------------------
   SA.RANKS = [
     { id: 1, title: 'Scoops Trainee', short: 'Trainee', sen: 0, tips: 0, est: 'Start',
-      unlocks: ['2-Booth Parlor + Counter Stool', '3 Core Flavors', '2 Core Toppings'] },
+      unlocks: ['2-Booth Parlor + Counter Stool', '3 Core Flavors (Vanilla, Chocolate, Strawberry)', '2 Core Toppings'] },
     { id: 2, title: 'Junior Scooper', short: 'Junior', sen: 12, tips: 9500, est: '~6 days',
-      unlocks: ['3rd Parlor Booth', 'Chrome Soda Fountain (floats)', '$Host Podium: Bell & Velvet Rope', '$Mint Chip', '$Rainbow Sprinkles', '$Tier 1 Gear', '$Renovation Ch. 1', '$Ocean of Flavors Board'] },
+      unlocks: ['3rd Parlor Booth', 'Chrome Soda Fountain (floats)', '$Host Stand Lv 1: Velvet Rope', '$Bus Boy Lv 1', '$Roller Skates', '$Mint Chip', '$Rainbow Sprinkles', '$Ticket Rail & Belt Motor', '$Renovation Ch. 1', '$Ocean of Flavors Board'] },
     { id: 3, title: 'Cone Specialist', short: 'Specialist', sen: 28, tips: 27000, est: '~2 weeks',
-      unlocks: ['Palace Arcade Snack Kiosk (new location)', '$Banana Boat Dish', '$Hot Fudge & Caramel', '$Oreo Crumbles', '$Waffle-Cone Sample Tray', '$Twin Chrome Spouts', '$Renovation Ch. 2'] },
+      unlocks: ['Palace Arcade Snack Kiosk (new location)', '$USS Butterscotch', '$Banana Boat Dish', '$Hot Fudge & Caramel', '$Oreo Crumbles', '$Host Stand Lv 2: Sample Tray', '$Bus Boy Lv 2', '$Ball-Bearing Wheels', '$Twin Chrome Spouts', '$Renovation Ch. 2'] },
     { id: 4, title: 'Senior Cone Artist', short: 'Senior', sen: 50, tips: 58000, est: '~3.5 weeks',
-      unlocks: ['Secret Menu Brass Switch (Dessert Pizzas)', 'Sweet Cream Malt Tap', 'Secret Menu Insiders', '$Tier 2 Gear', '$Auto-Carbonator', '$Renovation Ch. 2, Part 2'] },
+      unlocks: ['Secret Menu Brass Switch (Dessert Pizzas)', 'Sweet Cream Malt Tap', 'Secret Menu Insiders', '$Triple-Decker Tray, Service Bell & Cushions', '$Auto-Carbonator', '$Renovation Ch. 2, Part 2'] },
     { id: 5, title: 'Assistant Shift Lead', short: 'Lead', sen: 85, tips: 120000, est: '~6 weeks',
-      unlocks: ['Food Court Atrium (new location)', '4-Top Corner Booth', 'Weekend Mall Madness Shifts', '4-Top Teen Squads', '$Cherries Jubilee', '$Podium Host (helps seat)', '$Renovation Ch. 3 & 4'] },
+      unlocks: ['Food Court Atrium (new location)', '4-Top Corner Booth', 'Weekend Mall Madness Shifts', '4-Top Teen Squads', '$Cherries Jubilee', '$Host Stand Lv 3: Podium Host', '$Bus Boy Lv 3', '$Neon Rocket Skates', '$Renovation Ch. 3 & 4'] },
     { id: 6, title: 'Shift Supervisor', short: 'Supervisor', sen: 130, tips: 235000, est: '~9 weeks',
       unlocks: ['After-Hours / Upside-Down Rift Mode', 'Telekinetic Assist (Rift)', 'Starcourt Food Critic', '$Renovation Ch. 5 & 6'] },
     { id: 7, title: 'Starcourt Manager', short: 'Manager', sen: 190, tips: 390000, est: '~3 months',
-      unlocks: ['Golden Admiral Dress Whites', 'VIP Catering Orders', '$Master Tier 3 Gear'] },
+      unlocks: ['Golden Admiral Dress Whites', 'VIP Catering Orders', '$Host Stand Lv 4: Head Host', '$Bus Boy Lv 4: Head Busser', '$Master Gear (Scooper, Speakers, Deep-Freeze)'] },
     { id: 8, title: 'Admiral of Ahoy', short: 'Admiral', sen: 250, tips: 620000, est: '~4 months',
       unlocks: ['Prestige Star every 25 shifts (+5% permanent tip multiplier each)'] },
   ];
   // '$Tier 1 Gear' -> { text: 'Tier 1 Gear', shop: true }
   SA.unlockInfo = function (u) { return u[0] === '$' ? { text: u.slice(1), shop: true } : { text: u, shop: false }; };
-
-  SA.GEAR_TIER_RANK = { 1: 2, 2: 4, 3: 7 };
 
   // ---------------------------------------------------------------------------
   // Ingredients. cat: vessel | scoop | sauce | topping | pizzasauce
@@ -68,10 +66,11 @@ window.SA = window.SA || {};
     cup: { cat: 'vessel', name: 'Scoops Cup', short: 'CUP', value: 10 },
     boat: { cat: 'vessel', name: 'Banana Boat', short: 'BOAT', value: 16, license: 'lic_boat' },
 
-    butterscotch: { cat: 'scoop', name: 'USS Butterscotch', short: 'BTRSCH', value: 3, col: '#f2bb4e', dark: '#b97d22', light: '#ffe39e' },
+    vanilla: { cat: 'scoop', name: 'Classic Vanilla', short: 'VANILLA', value: 3, col: '#fbefcd', dark: '#d8c18a', light: '#fffbee', specks: '#7a5230' },
     chocolate: { cat: 'scoop', name: 'Classic Chocolate', short: 'CHOC', value: 3, col: '#7c4528', dark: '#4b2613', light: '#a9663e' },
     strawberry: { cat: 'scoop', name: 'Strawberry', short: 'STRAW', value: 3, col: '#f8a3c6', dark: '#d06b98', light: '#ffd6e8' },
     mint: { cat: 'scoop', name: 'Mint Chip', short: 'MINT', value: 4, col: '#a8eccb', dark: '#5fbf97', light: '#dcfff0', chips: '#3b2312', license: 'lic_mint' },
+    butterscotch: { cat: 'scoop', name: 'USS Butterscotch', short: 'BTRSCH', value: 4, col: '#f2bb4e', dark: '#b97d22', light: '#ffe39e', license: 'lic_butterscotch' },
     jubilee: { cat: 'scoop', name: 'Cherries Jubilee', short: 'JUBILE', value: 5, col: '#e2477d', dark: '#a3204f', light: '#ff94b8', chips: '#5e0a1f', license: 'lic_jubilee' },
 
     fudge: { cat: 'sauce', name: 'Hot Fudge', short: 'FUDGE', value: 3, col: '#3d1c0c', light: '#6e3c20', license: 'lic_sauces' },
@@ -93,16 +92,33 @@ window.SA = window.SA || {};
 
   SA.ORDER = {
     vessel: ['cone', 'cup', 'boat'],
-    scoop: ['butterscotch', 'chocolate', 'strawberry', 'mint', 'jubilee'],
+    // starters first; licensed flavors join at the end so the buttons you know never move
+    scoop: ['vanilla', 'chocolate', 'strawberry', 'mint', 'butterscotch', 'jubilee'],
     sauce: ['fudge', 'caramel'],
     topping: ['whip', 'cherry', 'sprinkles', 'oreo'],
     pizzasauce: ['chocsauce', 'strawpuree'],
     soda: ['rootbeer', 'cola', 'malt'],
   };
 
-  // The Podium Host (shop equipment below): seats a guest who has waited `wait` seconds in line,
-  // at most once every `cool` seconds, and only into an empty booth that fits the party exactly.
-  SA.HOST = { wait: 4, cool: 9 };
+  // The Podium Host (Host Stand Lv 3): seats a guest who has waited `wait` seconds in line, at most
+  // once every `cool` seconds, and only into an empty booth that fits the party exactly. The Head
+  // Host (Lv 4) is quicker and, when no exact fit is free, uses a bigger booth.
+  // cut = the tip-out the host takes from your tips for each party they seat (you get no match bonus)
+  SA.HOST = { wait: 4, cool: 9, cut: 3 };
+  SA.HEAD_HOST = { wait: 2, cool: 5, bigger: 6, cut: 3 }; // bigger = seconds in line before a bigger booth will do
+
+  // The Bus Boy, by level: he comes out from the back every `cool` seconds and clears one dirty
+  // table, walking at `speed` (your sailor walks at 64), and takes a `cut` tip-out from your tips
+  // for each table (the tidy bonus is his, not yours). The Head Busser waits on the floor and
+  // clears every table as the guests stand up.
+  SA.BUSBOY = [
+    { cool: 20, speed: 36, cut: 1 },
+    { cool: 12, speed: 46, cut: 1 },
+    { cool: 6, speed: 60, cut: 2 },
+    { cool: 0, speed: 130, floor: true, cut: 2 },
+  ];
+  // Roller Skates line: your sailor's floor speed by level (walking = 1)
+  SA.SKATES = [1, 1.25, 1.4, 1.55];
 
   // The chrome soda fountain. Guests ask for a float with their order (more often with a big
   // 3-scoop, banana-boat, pizza or 4-top order) or when they get impatient waiting for food.
@@ -115,14 +131,82 @@ window.SA = window.SA || {};
     // (a float nobody ordered costs its full soda-jerk tip instead)
   };
 
-  // Front-of-house equipment bought in the shop (stored with the gear). needs = bought first.
-  SA.EQUIP = [
-    { id: 'rope', group: 'podium', rank: 2, cost: 3500, name: 'Podium Bell & Velvet Rope', desc: 'A brass host podium and a velvet rope line. Waiting guests lose patience 25% slower.' },
-    { id: 'samples', group: 'podium', rank: 3, cost: 9000, needs: 'rope', name: 'Waffle-Cone Sample Tray', desc: 'Once per rush wave, tap SAMPLES at the podium to refill every waiting guest\'s hearts.' },
-    { id: 'host', group: 'podium', rank: 5, cost: 24000, needs: 'samples', name: 'Podium Host', desc: 'A second sailor works the podium. About every 9 seconds they walk a guest who has waited 4+ seconds to an empty booth that fits their party exactly (table match bonus included, no hustle chain). You still seat everyone else.' },
-    { id: 'spouts', group: 'fountain', rank: 3, cost: 6000, name: 'Twin Chrome Spouts', desc: 'The float tray on the counter holds 2 finished drinks instead of 1.' },
-    { id: 'carbonator', group: 'fountain', rank: 4, cost: 12000, name: 'Auto-Carbonator', desc: 'Pre-pours the next soda on a short cooldown, so a float needs just one scoop tap.' },
+  // ---------------------------------------------------------------------------
+  // Upgrades (the Upgrades tab of the Tip Jar Shop). Each upgrade is one line with levels you buy
+  // in order; a one-level line is a single piece of gear. Every level is stored in the career's
+  // gear list under its id. stack: true = each level adds to the last (the card lists them all);
+  // otherwise each level replaces the one before. free = a level 0 that arrives with a promotion.
+  // needsFlavor = needs a licensed scoop flavor on the menu first.
+  // ---------------------------------------------------------------------------
+  SA.UPGRADE_SECTIONS = [
+    { id: 'crew', name: 'Crew', icon: '🧑‍🍳', blurb: 'hire help for the floor' },
+    { id: 'sailor', name: 'Your Sailor', icon: '⚓', blurb: 'move faster, carry more' },
+    { id: 'kitchen', name: 'Counter & Kitchen', icon: '🍨', blurb: 'more time and room to build' },
+    { id: 'parlor', name: 'Guest Comfort', icon: '🛋️', blurb: 'calmer guests, longer chains' },
   ];
+  SA.UPGRADES = [
+    { id: 'host', section: 'crew', icon: '🎟️', name: 'Host Stand', stack: true,
+      blurb: 'Keep the line by the door happy, then hire a host to seat it for you.',
+      pitch: 'Go get that Host Stand to help out: your line by the door stays patient longer.',
+      levels: [
+        { id: 'rope', rank: 2, cost: 3500, name: 'Bell & Velvet Rope', desc: 'A brass podium and a velvet rope: guests waiting in line lose patience 25% slower.' },
+        { id: 'samples', rank: 3, cost: 9000, needsFlavor: true, name: 'Waffle-Cone Sample Tray', desc: 'Mini cones of your newest flavor. Once per rush wave, tap SAMPLES over the line to refill every waiting guest\'s hearts.' },
+        { id: 'host', rank: 5, cost: 24000, name: 'Podium Host', desc: 'A second sailor works the stand: about every 9 seconds they walk a guest who has waited 4+ seconds to an empty booth that fits their party exactly. They take a $3 tip-out for each party (no match bonus for you). You seat everyone else.' },
+        { id: 'host2', rank: 7, cost: 80000, name: 'Head Host', desc: 'Your host seats a guest every 5 seconds after only 2 seconds in line, and puts a party in a bigger booth when no exact fit is free. Still a $3 tip-out per party.' },
+      ] },
+    { id: 'bus', section: 'crew', icon: '🧽', name: 'Bus Boy', stack: false,
+      blurb: 'He clears dirty tables for you. Keep upgrading him until you never bus again.',
+      pitch: 'Hire a Bus Boy to help out: he clears dirty tables for you.',
+      levels: [
+        { id: 'bus1', rank: 2, cost: 4000, name: 'Part-Time Bus Boy', desc: 'About every 20 seconds he comes out from the back and clears one dirty table. He takes a $1 tip-out per table (the tidy bonus is his). Slow on his feet, so you still bus most tables.' },
+        { id: 'bus2', rank: 3, cost: 9500, name: 'Full-Time Bus Boy', desc: 'Clears a table about every 12 seconds, and walks a little quicker. $1 tip-out per table.' },
+        { id: 'bus3', rank: 5, cost: 28000, name: 'Bus Boy with a Cart', desc: 'Clears a table about every 6 seconds, at a brisk pace. $2 tip-out per table.' },
+        { id: 'bus4', rank: 7, cost: 90000, name: 'Head Busser', desc: 'Waits on the floor and clears every table the moment the guests stand up. You never bus again. $2 tip-out per table.' },
+      ] },
+    { id: 'skates', section: 'sailor', icon: '🛼', name: 'Roller Skates', stack: false,
+      blurb: 'Your sailor gets everywhere faster. Stacks with the Roller-Skate Carhop uniform.',
+      pitch: 'Lace up faster skates: your sailor gets everywhere quicker.',
+      levels: [
+        { id: 'skates', rank: 2, cost: 3000, name: 'Roller Skates', desc: 'Your sailor moves 25% faster across the floor.' },
+        { id: 'skates2', rank: 3, cost: 7500, name: 'Ball-Bearing Wheels', desc: '40% faster than walking.' },
+        { id: 'skates3', rank: 5, cost: 32000, name: 'Neon Rocket Skates', desc: '55% faster than walking, with a neon speed trail.' },
+      ] },
+    { id: 'tray', section: 'sailor', icon: '🍽️', name: 'Serving Tray',
+      levels: [{ id: 'tray', rank: 4, cost: 18000, name: 'Triple-Decker Tray', desc: 'Carry 3 things at once (a third hand slot).' }] },
+    { id: 'bell', section: 'sailor', icon: '🛎️', name: 'Service Bell',
+      levels: [{ id: 'bell', rank: 4, cost: 16000, name: 'Brass Service Bell', desc: '+$2 base on every table delivery.' }] },
+    { id: 'rail', section: 'kitchen', icon: '🧲', name: 'Ticket Rail',
+      levels: [{ id: 'rail', rank: 2, cost: 4500, name: 'Magnetic Ticket Rail', desc: 'Hold 4 tickets on the rail instead of 3.' }] },
+    { id: 'motor', section: 'kitchen', icon: '⚙️', name: 'Belt Motor',
+      levels: [{ id: 'motor', rank: 2, cost: 3500, name: 'Slow-Churn Belt Motor', desc: 'The conveyor runs 10% slower. More time for every build.' }] },
+    { id: 'fountain', section: 'kitchen', icon: '🥤', name: 'Soda Fountain', stack: true,
+      blurb: 'Floats restore a table\'s hearts and add a soda-jerk tip.',
+      free: { rank: 2, name: 'Chrome Soda Fountain', desc: 'Root Beer and Cherry Cola taps (Sweet Cream Malt joins at Senior Cone Artist). Installed free.' },
+      levels: [
+        { id: 'spouts', rank: 3, cost: 6000, name: 'Twin Chrome Spouts', desc: 'The float tray holds 2 finished drinks instead of 1.' },
+        { id: 'carbonator', rank: 4, cost: 12000, name: 'Auto-Carbonator', desc: 'Pre-pours the next soda, so a float needs just one scoop tap.' },
+      ] },
+    { id: 'scooper', section: 'kitchen', icon: '🥄', name: 'Turbo Scooper',
+      levels: [{ id: 'scooper', rank: 7, cost: 80000, name: 'Chrome Turbo Scooper', desc: '+$1 on every scoop served.' }] },
+    { id: 'freezer', section: 'kitchen', icon: '🧊', name: 'Deep-Freeze',
+      levels: [{ id: 'freezer', rank: 7, cost: 110000, name: 'Polar Deep-Freeze', desc: 'Your combo survives the first mistake each shift.' }] },
+    { id: 'cushions', section: 'parlor', icon: '🪑', name: 'Booth Cushions',
+      levels: [{ id: 'cushions', rank: 4, cost: 14000, name: 'Plush Vinyl Cushions', desc: 'Seated guests lose patience 15% slower.' }] },
+    { id: 'speakers', section: 'parlor', icon: '🔊', name: 'Hi-Fi Speakers',
+      levels: [{ id: 'jukebox', rank: 7, cost: 95000, name: 'Neon Hi-Fi Speakers', desc: 'A broken hustle chain restarts at 1.2x instead of 1.0x.' }] },
+  ];
+  // every level by id, with its line
+  SA.UPGRADE_LEVELS = {};
+  SA.UPGRADES.forEach(u => u.levels.forEach((lv, i) => { SA.UPGRADE_LEVELS[lv.id] = Object.assign(lv, { line: u.id, lv: i + 1 }); }));
+  // When a promotion opens new upgrades, the hub suggests the first open one in this order.
+  SA.UPGRADE_PICKS = ['host', 'bus', 'skates', 'rail', 'motor', 'fountain', 'tray', 'cushions', 'bell', 'scooper', 'freezer', 'speakers'];
+  // how many levels of a line the career owns (levels are bought in order)
+  SA.lineLevel = function (lineId, gear) {
+    const u = SA.UPGRADES.find(x => x.id === lineId);
+    let n = 0;
+    if (u) for (const lv of u.levels) { if (gear[lv.id]) n++; else break; }
+    return n;
+  };
 
   // Parlor renovation chapters: bought in order, each changes how the parlor looks, adds a perk
   // (perks work at every location) and pins a Starcourt Courier postcard to the breakroom corkboard.
@@ -173,9 +257,9 @@ window.SA = window.SA || {};
     size: { shopper: 1500, kid: 850, couple: 520, insider: 480, security: 300, teens: 400, critic: 40 },
     heartLv: 2, tipLv: 4, tipBoost: 0.15, favLv: 6, favBonus: 6, favChance: 0.3, vipLv: 10, windfall: 5000,
     fav: {
-      shopper: { name: 'Food Court Classic', r: { kind: 'icecream', vessel: 'cone', scoops: ['butterscotch', 'chocolate'], sauce: null, toppings: ['whip', 'cherry'] } },
+      shopper: { name: 'Food Court Classic', r: { kind: 'icecream', vessel: 'cone', scoops: ['vanilla', 'chocolate'], sauce: null, toppings: ['whip', 'cherry'] } },
       kid: { name: 'Galaga Triple-Berry Float', r: { kind: 'drink', soda: 'cola', scoop: 'strawberry' } },
-      couple: { name: 'Split-Screen Banana Boat', r: { kind: 'icecream', vessel: 'boat', scoops: ['chocolate', 'strawberry', 'butterscotch'], sauce: null, toppings: ['whip', 'cherry'] } },
+      couple: { name: 'Split-Screen Banana Boat', r: { kind: 'icecream', vessel: 'boat', scoops: ['vanilla', 'chocolate', 'strawberry'], sauce: null, toppings: ['whip', 'cherry'] } },
       insider: { name: 'Starcourt Midnight Oreo Dessert Pizza', r: { kind: 'pizza', sauce: 'chocsauce', toppings: ['oreo', 'whip'] } },
       security: { name: 'Night-Watch Double Espresso Malt', r: { kind: 'drink', soda: 'malt', scoop: 'chocolate' } },
       teens: { name: 'Sleepover Sundae Stack', r: { kind: 'icecream', vessel: 'cup', scoops: ['strawberry', 'chocolate', 'mint'], sauce: null, toppings: ['sprinkles', 'whip'] } },
@@ -183,28 +267,21 @@ window.SA = window.SA || {};
     },
   };
 
-  // Starcourt Supply Catalog — menu licenses (rank-gated, bought with wallet tips)
+  // Starcourt Supply Catalog — menu licenses (rank-gated, bought with wallet tips). menu = the
+  // Menu Bonus each one adds to every order tip (a bigger menu brings in bigger spenders), so a new
+  // item pays off on every table, not just the orders that use it.
   SA.LICENSES = [
-    { id: 'lic_mint', name: 'Mint Chip', cat: 'Scoop', rank: 2, cost: 1200, items: ['mint'], boost: '+$4 / scoop' },
-    { id: 'lic_sprinkles', name: 'Rainbow Sprinkles', cat: 'Topping', rank: 2, cost: 900, items: ['sprinkles'], boost: '+$2 / topping' },
-    { id: 'lic_boat', name: 'Banana Boat Dish', cat: 'Vessel', rank: 3, cost: 3000, items: ['boat'], boost: 'Base $16' },
-    { id: 'lic_sauces', name: 'Hot Fudge & Caramel Drizzle', cat: 'Sauce', rank: 3, cost: 2500, items: ['fudge', 'caramel'], boost: '+$3 / sauce' },
-    { id: 'lic_oreo', name: 'Oreo Crumbles', cat: 'Topping', rank: 3, cost: 2500, items: ['oreo'], boost: '+$3 / topping' },
-    { id: 'lic_jubilee', name: 'Cherries Jubilee', cat: 'Scoop', rank: 5, cost: 18000, items: ['jubilee'], boost: '+$5 / scoop' },
+    { id: 'lic_mint', name: 'Mint Chip', cat: 'Scoop', rank: 2, cost: 1200, items: ['mint'], boost: '+$4 / scoop', menu: 3 },
+    { id: 'lic_sprinkles', name: 'Rainbow Sprinkles', cat: 'Topping', rank: 2, cost: 900, items: ['sprinkles'], boost: '+$2 / topping', menu: 2 },
+    { id: 'lic_butterscotch', name: 'USS Butterscotch', cat: 'Scoop', rank: 3, cost: 2000, items: ['butterscotch'], boost: '+$4 / scoop', menu: 3 },
+    { id: 'lic_boat', name: 'Banana Boat Dish', cat: 'Vessel', rank: 3, cost: 3000, items: ['boat'], boost: 'Base $16', menu: 3 },
+    { id: 'lic_sauces', name: 'Hot Fudge & Caramel Drizzle', cat: 'Sauce', rank: 3, cost: 2500, items: ['fudge', 'caramel'], boost: '+$3 / sauce', menu: 3 },
+    { id: 'lic_oreo', name: 'Oreo Crumbles', cat: 'Topping', rank: 3, cost: 2500, items: ['oreo'], boost: '+$3 / topping', menu: 2 },
+    { id: 'lic_jubilee', name: 'Cherries Jubilee', cat: 'Scoop', rank: 5, cost: 18000, items: ['jubilee'], boost: '+$5 / scoop', menu: 4 },
   ];
-
-  // Parlor gear (functional upgrades, tier-gated by rank)
-  SA.GEAR = [
-    { id: 'skates', tier: 1, name: 'Roller Skates', desc: 'Your sailor server moves 25% faster across the floor.', cost: 3000 },
-    { id: 'motor', tier: 1, name: 'Slow-Churn Belt Motor', desc: 'Conveyor belt runs 10% slower. More time per build.', cost: 3500 },
-    { id: 'rail', tier: 1, name: 'Magnetic Ticket Rail', desc: 'Hold 4 active tickets on the rail instead of 3.', cost: 4500 },
-    { id: 'cushions', tier: 2, name: 'Plush Vinyl Cushions', desc: 'Seated guests lose patience 15% slower.', cost: 14000 },
-    { id: 'bell', tier: 2, name: 'Brass Service Bell', desc: '+$2 base on every table delivery.', cost: 16000 },
-    { id: 'tray', tier: 2, name: 'Triple-Decker Tray', desc: 'Carry 3 things at once (a third hand slot).', cost: 18000 },
-    { id: 'scooper', tier: 3, name: 'Chrome Turbo Scooper', desc: '+$1 on every scoop served.', cost: 80000 },
-    { id: 'jukebox', tier: 3, name: 'Neon Hi-Fi Speakers', desc: 'Broken hustle chains restart at 1.2x instead of 1.0x.', cost: 95000 },
-    { id: 'freezer', tier: 3, name: 'Polar Deep-Freeze', desc: 'Your combo survives the first mistake each shift.', cost: 110000 },
-  ];
+  // A new menu item gets a NEW sticker on its button, and its button glows whenever the ticket you're
+  // building needs it, for its first few shifts on the menu.
+  SA.NEW_ITEM_SHIFTS = 3;
 
   // Cozy 1985 mall decor, drawn into the main parlor. rank = when it shows up in the shop.
   // Most of it is cosmetic; a piece with a perk lists it (decor perks work at every location).
@@ -244,7 +321,7 @@ window.SA = window.SA || {};
       perkText: 'Standard issue: balanced speed and tips.',
       c: { shirt: '#ffffff', stripe: '#4a6cc0', collar: '#ffffff', collarTrim: '#e63946', tie: '#e63946', band: '#ffffff', ahoy: '#25397a', pants: '#25397a', pinafore: '#25397a', skirt: true, scarf: true, tag: '#e63946', sleeve: '#dbe4f7' } },
     { id: 'carhop', name: '1985 Roller-Skate Carhop', desc: 'Striped knee socks and retro quad skates.', earn: { tips: 12000 }, locker: true,
-      perk: { speed: 0.15 }, perkText: '+15% floor walking speed (on top of the Roller Skates gear), with a skate glide.',
+      perk: { speed: 0.15 }, perkText: '+15% floor walking speed (on top of your Roller Skates upgrade), with a skate glide.',
       c: { shirt: '#ffffff', stripe: '#ffd1dc', collar: '#e63946', tie: '#ffd23f', band: '#e63946', pants: '#e63946', skates: true, socks: '#ffffff', sockStripe: '#e63946' } },
     { id: 'jerk', name: 'Vintage Soda Jerk', desc: 'A paper garrison cap and a red bowtie.', earn: { floats: 50 }, locker: true,
       perk: { floatTip: 4, pour: 0.5 }, perkText: '+$4 on every float and malt, and a faster chrome-tap pour.',
@@ -325,15 +402,15 @@ window.SA = window.SA || {};
       look: { skin: '#f5d0b0', skinShade: '#e3b896', hair: '#d9d9d9', hairStyle: 2, shirt: '#b5179e', pants: '#6c757d' } },
     { id: 'dale', name: 'Dale', job: 'night security', usual: { vessel: 'cone', scoops: ['chocolate', 'chocolate'], toppings: [] }, drink: { soda: 'rootbeer', scoop: 'chocolate' },
       look: { skin: '#8d5a3b', skinShade: '#774a2f', hair: '#2b1d12', hairStyle: 5, shirt: '#3d5a80', collar: '#ffc845', pants: '#1d2b53', acc: 'guardcap' } },
-    { id: 'rita', name: 'Rita', job: 'record store', usual: { vessel: 'cone', scoops: ['butterscotch', 'strawberry'], toppings: ['cherry'] },
+    { id: 'rita', name: 'Rita', job: 'record store', usual: { vessel: 'cone', scoops: ['vanilla', 'strawberry'], toppings: ['cherry'] },
       look: { skin: '#e8b48a', skinShade: '#d39d72', hair: '#8b2c1c', hairStyle: 4, shirt: '#1a1a2e', stripe: '#ff4fa3', pants: '#2b2d42', acc: 'walkman' } },
-    { id: 'gus', name: 'Gus', job: 'cinema projectionist', usual: { vessel: 'cup', scoops: ['chocolate', 'butterscotch'], toppings: ['whip', 'cherry'] },
+    { id: 'gus', name: 'Gus', job: 'cinema projectionist', usual: { vessel: 'cup', scoops: ['chocolate', 'vanilla'], toppings: ['whip', 'cherry'] },
       look: { skin: '#ffe0c4', skinShade: '#efc9a8', hair: '#5a3a1e', hairStyle: 0, shirt: '#6d2e46', pants: '#2b2d42' } },
-    { id: 'lou', name: 'Lou', job: 'shoe store', usual: { vessel: 'cone', scoops: ['butterscotch'], toppings: ['whip'] }, drink: { soda: 'cola', scoop: 'butterscotch' },
+    { id: 'lou', name: 'Lou', job: 'shoe store', usual: { vessel: 'cone', scoops: ['vanilla'], toppings: ['whip'] }, drink: { soda: 'cola', scoop: 'vanilla' },
       look: { skin: '#c68a5e', skinShade: '#ad744b', hair: '#111111', hairStyle: 3, shirt: '#2a9d8f', pants: '#3a4a6b' } },
     { id: 'ida', name: 'Ida', job: 'perfume counter', usual: { vessel: 'cup', scoops: ['strawberry', 'strawberry'], toppings: ['cherry'] },
       look: { skin: '#f5d0b0', skinShade: '#e3b896', hair: '#e8d27a', hairStyle: 1, shirt: '#ffafcc', pants: '#5c4033', acc: 'bag', bagCol: '#ffffff' } },
-    { id: 'vince', name: 'Vince', job: 'arcade manager', usual: { vessel: 'cone', scoops: ['chocolate', 'strawberry', 'butterscotch'], toppings: ['whip'] }, drink: { soda: 'cola', scoop: 'strawberry' },
+    { id: 'vince', name: 'Vince', job: 'arcade manager', usual: { vessel: 'cone', scoops: ['chocolate', 'strawberry', 'vanilla'], toppings: ['whip'] }, drink: { soda: 'cola', scoop: 'strawberry' },
       look: { skin: '#5e3a24', skinShade: '#4d2f1c', hair: '#111111', hairStyle: 5, shirt: '#ff7b39', pants: '#1d3557', acc: 'cap', capCol: '#1d3557' } },
   ];
   SA.REGULARS_MAX = SA.REGULARS.length;
@@ -385,6 +462,8 @@ window.SA = window.SA || {};
     floats: { x: 270, y: 252, w: 34, h: 48 },
     dish: { x: 306, y: 252, w: 50, h: 48 },
     serverHome: { x: 216, y: 250 },
+    busHome: { x: 336, y: 246 },          // the Bus Boy comes out from the back by the dish station
+    busFloor: { x: 300, y: 244 },         // where the Head Busser waits on the floor
     podium: { x: 58, y: 44 },            // host podium beside the door (base centre)
     samples: { x: 30, y: 37, w: 56, h: 16 }, // the SAMPLES button over the head of the line
   };

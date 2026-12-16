@@ -98,7 +98,7 @@
   spec('vessel.cone', 24, 30, 12, 30, 'Waffle cone. Anchor: tip at bottom centre. Scoops stack from the top edge.');
   spec('vessel.cup', 26, 26, 13, 26, 'Scoops paper cup. Anchor: bottom centre. Scoops stack from the top edge.');
   spec('vessel.boat', 48, 16, 24, 16, 'Banana-boat dish. Anchor: bottom centre. Scoops sit side by side on top.');
-  ['butterscotch', 'chocolate', 'strawberry', 'mint', 'jubilee'].forEach(f => spec('scoop.' + f, 22, 20, 11, 11, 'One scoop. Anchor: centre of the ball. Stacked 9.5 units apart.'));
+  SA.ORDER.scoop.forEach(f => spec('scoop.' + f, 22, 20, 11, 11, 'One scoop. Anchor: centre of the ball. Stacked 9.5 units apart.'));
   ['fudge', 'caramel'].forEach(s => spec('sauce.' + s, 22, 16, 11, 10, 'Sauce drizzle laid over the top scoop. Anchor: top scoop centre.'));
   spec('topping.whip', 18, 18, 9, 18, 'Whipped cream. Anchor: bottom centre, sits on top of the top scoop.');
   spec('topping.cherry', 12, 16, 6, 14, 'Cherry with stem. Anchor: centre-bottom of the cherry ball.');
@@ -140,6 +140,7 @@
   spec('decor.captain', 40, 58, 0, 0, 'Captain\'s Quarters door in the kitchen wall behind the belt. Anchor: top-left (kitchen x 222, y 112).');
   spec('decor.chandelier', 36, 40, 18, 14, 'Ship\'s wheel chandelier on the back wall (replaces the plain wheel). Anchor: the wheel\'s centre (x 137, y 15); the globes hang below it.');
   spec('host', 52, 76, 26, 74, 'The Podium Host, who walks guests from the line to their booth. Anchor: between the feet.');
+  spec('busboy', 52, 76, 26, 74, 'The Bus Boy, who comes out from the back to clear dirty tables. Anchor: between the feet. The grey bus tub is drawn on top while he carries it.');
   // soda fountain + floats
   spec('glass.empty', 22, 32, 11, 32, 'Empty frosted fountain glass. Anchor: bottom centre of the foot. The scoop sits on the rim, 28 units up.');
   ['rootbeer', 'cola', 'malt'].forEach(d => spec('glass.' + d, 22, 32, 11, 32, 'Fountain glass filled with ' + SA.ING[d].name + ' (no scoop; the scoop slot is drawn on top). Same box as glass.empty.'));
@@ -238,6 +239,10 @@
     shape(g, col, scoopPath(sx, sy, 9), { sx: 2.4, sy: 2.6 });
     shine(g, sx - 3.5, sy - 4, 2.6, 1.5, 0.55);
     const chips = SA.ING[f].chips;
+    if (SA.ING[f].specks) { // vanilla bean flecks
+      g.fillStyle = SA.ING[f].specks;
+      [[-4, -1], [1.5, -4], [4.5, 0.5], [-1, 2.5], [-5, -5.5], [3, 3.5], [0, -1.5]].forEach(([a, d]) => { g.beginPath(); g.arc(sx + a, sy + d, 0.55, 0, Math.PI * 2); g.fill(); });
+    }
     if (chips) {
       g.fillStyle = chips;
       [[-4, 0], [2, -3], [4, 2], [-1, 3], [-5, -5], [5, -4]].forEach(([a, d]) => { g.beginPath(); g.roundRect(sx + a, sy + d, 1.8, 1.4, 0.5); g.fill(); });
@@ -777,6 +782,21 @@
     const blink = ((t + 1.3) % 4.1) < 0.12;
     blit(c, personPose(hostLook(uniform), walking ? 'walk' : 'stand', 'happy', walking ? ph : (blink ? 2 : 0)), x, y - (ph ? 1 : 0));
   }
+  // The Bus Boy: a paper cap, rolled-up sleeves and a white apron, with a grey bus tub
+  const BUSBOY_LOOK = { skin: '#e8b48a', skinShade: '#d39d72', hair: '#2b1d12', hairStyle: 3, shirt: '#7fb8d8', pants: '#2b2d42', shoe: '#2b2d42', sailor: true, _id: 0,
+    uni: { shirt: '#7fb8d8', stripe: '#7fb8d8', collar: '#7fb8d8', tie: '#25397a', band: '#25397a', pants: '#2b2d42', plain: true, hat: 'garrison', bow: '#25397a', pinafore: '#f4f6f8' } };
+  function drawBusboy(c, x, y, t, walking, carrying, busing) {
+    const ph = walking ? Math.floor(t * 7) % 2 : 0;
+    if (!slot(c, 'busboy', x, y - (ph ? 1 : 0))) {
+      const blink = ((t + 2.1) % 3.9) < 0.12;
+      blit(c, personPose(BUSBOY_LOOK, walking ? 'walk' : 'stand', 'happy', walking ? ph : (blink ? 2 : 0)), x, y - (ph ? 1 : 0));
+    }
+    if (carrying || busing) { // the bus tub, held out in front (it bobs while he wipes the table)
+      const ty = y - 26 + (busing ? Math.sin(t * 18) * 1.2 : 0);
+      shape(c, '#9aa5b1', p => p.roundRect(x - 9, ty - 5, 18, 7, 2), { cel: false, lw: 1.1 });
+      if (carrying) { rr(c, x - 6, ty - 8, 4, 3, 1, '#f1f3f5'); rr(c, x - 1, ty - 9, 5, 4, 1.5, '#ffffff'); rr(c, x + 4, ty - 7, 3, 2, 1, '#e9ecef'); }
+    }
+  }
   // a big, crisp picture of your sailor for the staff ID card
   function portraitURL(uniform, scale) {
     try { return personPose(serverLook(uniform), 'stand', 'happy', 0, scale || 3).cv.toDataURL('image/png'); } catch (e) { return ''; }
@@ -790,6 +810,17 @@
     const ph = walking && !skate ? Math.floor(t * 6) % 2 : 0; // skates glide instead of stepping
     const key = walking && ph ? 'server.walk' : 'server.stand';
     const lift = walking && ph ? 1 : 0;
+    const fast = opts.skates || 0; // Roller Skates line: ball bearings and rocket skates leave speed lines
+    if (walking && (fast >= 3 || (fast >= 2 && !skate))) {
+      c.save(); c.lineWidth = 1.5; c.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        const yy = y - 8 - i * 10, w = 7 + ((t * 34 + i * 5) % 7);
+        c.strokeStyle = fast >= 3 ? ['#ff4fa3', '#3cf0ff', '#ffd23f'][i] : 'rgba(46,36,66,0.3)';
+        c.globalAlpha = fast >= 3 ? 0.75 : 1;
+        c.beginPath(); c.moveTo(x + (skate ? -26 : -14) - w, yy); c.lineTo(x + (skate ? -26 : -14), yy); c.stroke();
+      }
+      c.restore();
+    }
     if (skate && walking) { // speed lines behind the glide
       c.save(); c.strokeStyle = 'rgba(46,36,66,0.35)'; c.lineWidth = 1.4; c.lineCap = 'round';
       for (let i = 0; i < 3; i++) { const yy = y - 6 - i * 9, w = 6 + ((t * 30 + i * 5) % 6); c.beginPath(); c.moveTo(x - 16 - w, yy); c.lineTo(x - 16, yy); c.stroke(); }
@@ -1458,7 +1489,7 @@
     SLOTS, loadSlots, slot, hasSlot,
     buildSprite, drawBuild, iconSprite, coasterSprite, recipeKey,
     drawPerson, drawServer, serverLook, personPose, drawGlass, polaroidSprite, drawAnchor, LIGHT_X, lightY,
-    drawHost, portraitURL, BOARD, chandelierGlobes,
+    drawHost, drawBusboy, portraitURL, BOARD, chandelierGlobes,
     boothBack, boothFront, tableTop, seatX, tableSpot, drawHandsOnTable, drawDirty,
     drawHearts, drawBubble, drawStatic, floorBG, kitchenBG, blit, sprite,
     clearCaches() { cache.clear(); bgCache.clear(); },

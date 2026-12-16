@@ -172,6 +172,7 @@
     rift: (el) => { SA.Career.s.riftMode = el.checked; SA.Career.save(); SA.UI.hub(); },
     zone: (el) => { if (SA.Career.setZone(el.dataset.id)) { SA.Audio.play('click'); SA.UI.hub(true); } else SA.Audio.play('full'); },
     locker: () => { SA.Audio.play('click'); SA.UI.shop(false, 'locker'); },
+    upgrades: () => { SA.Audio.play('click'); SA.UI.shop(false, 'gear'); },
     reveal: (id) => startReveal(id),
     'reno-done': () => { SA.Audio.play('click'); state = 'hub'; reveal = null; SA.UI.shop(false, 'reno'); },
     'notice-ok': () => { SA.Career.s.notices = []; SA.Career.save(); SA.UI.hub(true); },
